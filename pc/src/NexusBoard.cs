@@ -30,7 +30,8 @@ namespace NexusBoard
         static extern bool PrintWindow(IntPtr hWnd, IntPtr hdc, uint flags);
 
         public const string Version = "2.2.7";
-        public const int VersionCode = 22;
+        // 2.2.5 = 21, 2.2.6 = 22, 2.2.7 = 23 (release latest.json already ships 23).
+        public const int VersionCode = 23;
         public static bool OpenKeyOnStart = false;
         public const string UpdateArg = "/update";
 
@@ -3008,13 +3009,11 @@ namespace NexusBoard
         {
             if (string.IsNullOrEmpty(raw)) return "";
             string v = raw.Trim();
-            int at = v.IndexOf("b=", StringComparison.OrdinalIgnoreCase);
-            if (at >= 0) v = v.Substring(at + 2);
-            else
-            {
-                at = v.IndexOf("k=", StringComparison.OrdinalIgnoreCase);
-                if (at >= 0) v = v.Substring(at + 2);
-            }
+            // Parameter-boundary parsing: "?b=id&k=key" never lets a short b=
+            // value pull hex characters out of the k= value.
+            string val = LinkParamValue(v, "b");
+            if (val == null) val = LinkParamValue(v, "k");
+            if (val != null) v = val;
             var sb = new StringBuilder(16);
             foreach (char c in v)
             {
@@ -3023,6 +3022,31 @@ namespace NexusBoard
                 if ((d >= '0' && d <= '9') || (d >= 'a' && d <= 'f')) sb.Append(d);
             }
             return sb.ToString();
+        }
+
+        /// <summary>Value of ?name= or &name= up to the next parameter; null when absent.</summary>
+        internal static string LinkParamValue(string text, string name)
+        {
+            int i = 0;
+            while (true)
+            {
+                int at = text.IndexOf(name, i, StringComparison.OrdinalIgnoreCase);
+                if (at < 0) return null;
+                char prev = at == 0 ? '?' : text[at - 1];
+                if (prev == '?' || prev == '&' || prev == '/' || prev == '#'
+                        || prev == ' ' || prev == '\t' || prev == '\n' || prev == '\r')
+                {
+                    int end = at + name.Length;
+                    while (end < text.Length)
+                    {
+                        char c = text[end];
+                        if (c == '&' || c == '#' || c == ' ' || c == '\n' || c == '\r' || c == '\t') break;
+                        end++;
+                    }
+                    return text.Substring(at + name.Length, end - at - name.Length).Trim();
+                }
+                i = at + name.Length;
+            }
         }
 
         void OpenSettings()

@@ -187,7 +187,7 @@ public class MainActivity extends AppCompatActivity implements BoardAdapter.List
         int start = prefs.tabMode();
         boolean allowed = prefs.nexusMode() || !prefs.boardId().isEmpty();
         if (!allowed) start = TAB_BOARD;
-        if (start == TAB_TRAIN && !prefs.nexusMode()) start = TAB_BOARD;
+        if (start == TAB_TRAIN && (!prefs.nexusMode() || prefs.personal())) start = TAB_BOARD;
         if (start != TAB_TRAIN && start != TAB_VIEWS) start = TAB_BOARD;
         if (start == TAB_VIEWS && !allowed) start = TAB_BOARD;
         selectTab(start);
@@ -706,53 +706,72 @@ public class MainActivity extends AppCompatActivity implements BoardAdapter.List
     }
 
     private static String cleanKey(String raw) {
-        String v = raw == null ? "" : raw.trim().toLowerCase(Locale.ROOT);
+        String v = raw == null ? "" : raw.trim();
         // Board links use ?b=<board id>&k=<key>; b= must win, otherwise the
         // first 16 hex chars of a site token could be mistaken for a board.
-        int at = v.indexOf("b=");
-        if (at >= 0) {
-            v = v.substring(at + 2);
-            int end = v.length();
-            for (char stop : new char[] { '&', '#', ' ', '\n', '\r' }) {
-                int p = v.indexOf(stop);
-                if (p >= 0 && p < end) end = p;
-            }
-            v = v.substring(0, end);
-        } else {
-            at = v.indexOf("k=");
-            if (at >= 0) v = v.substring(at + 2);
-        }
+        String val = linkParam(v, "b");
+        if (val.isEmpty()) val = linkParam(v, "k");
+        if (!val.isEmpty()) v = val;
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < v.length() && sb.length() < 16; i++) {
-            char c = v.charAt(i);
+            char c = Character.toLowerCase(v.charAt(i));
             if ((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')) sb.append(c);
         }
         return sb.toString();
     }
 
-    /** Reads b= or k= from a share link, stopping at the next parameter. */
+    /**
+     * Reads one parameter (b or k) from a share link. The name must sit at
+     * the start of the string or right after '?' or '/', the value runs to
+     * the next '&', '#' or whitespace. Case and percent-encoding survive.
+     */
     private static String linkParam(String text, String name) {
-        int at = text.indexOf(name);
-        if (at < 0) return "";
-        String v = text.substring(at + name.length());
-        int end = v.length();
-        for (char stop : new char[] { '&', '#', ' ', '\n', '\r' }) {
-            int p = v.indexOf(stop);
-            if (p >= 0 && p < end) end = p;
+        if (text == null) return "";
+        String lower = name.toLowerCase(Locale.ROOT);
+        String upper = name.toUpperCase(Locale.ROOT);
+        int i = 0;
+        while (true) {
+            int at = -1;
+            int a1 = text.indexOf(lower, i);
+            int a2 = text.indexOf(upper, i);
+            if (a1 >= 0 && (a2 < 0 || a1 < a2)) at = a1;
+            else if (a2 >= 0) at = a2;
+            if (at < 0) return "";
+            char prev = at == 0 ? '?' : text.charAt(at - 1);
+            if (prev == '?' || prev == '&' || prev == '/' || prev == '#'
+                    || prev == ' ' || prev == '\t' || prev == '\n' || prev == '\r') {
+                int end = at + name.length();
+                while (end < text.length()) {
+                    char c = text.charAt(end);
+                    if (c == '&' || c == '#' || c == ' ' || c == '\n' || c == '\r' || c == '\t') break;
+                    end++;
+                }
+                String v = text.substring(at + name.length(), end).trim();
+                try { v = Uri.decode(v); } catch (Exception ignored) { }
+                return v;
+            }
+            i = at + name.length();
         }
-        return v.substring(0, end).trim();
     }
 
     private boolean applyKey(String raw) {
-        String v = raw == null ? "" : raw.trim().toLowerCase(Locale.ROOT);
+        String v = raw == null ? "" : raw.trim();
         // A share link carries both ids. The old code kept only b= and left
         // the key from another board, so a protected board opened as 401.
-        String board = linkParam(v, "b=");
-        String key = linkParam(v, "k=");
+        String board = linkParam(v, "b").toLowerCase(Locale.ROOT);
+        String key = linkParam(v, "k");
         if (Prefs.validBoardId(board)) {
             prefs.boardId(board);
-            if (!key.isEmpty()) prefs.key(key);
-            prefs.personal(false);
+            if (!key.isEmpty()) {
+                // A k= from a link is usually the key of someone else's
+                // board: training stays closed. Only a key identical to the
+                // saved one (the owner re-pasting own link) keeps it.
+                boolean own = key.equals(prefs.key());
+                prefs.key(key);
+                prefs.personal(!own);
+            } else {
+                prefs.personal(false);
+            }
             resetBoardState();
             toast(R.string.key_ok);
             load();
@@ -768,7 +787,6 @@ public class MainActivity extends AppCompatActivity implements BoardAdapter.List
             return false;
         }
         prefs.boardId(single);
-        prefs.personal(false);
         resetBoardState();
         toast(R.string.key_ok);
         load();
@@ -777,7 +795,6 @@ public class MainActivity extends AppCompatActivity implements BoardAdapter.List
 
     private void newBoard() {
         prefs.clearBoard();
-        prefs.personal(false);
         resetBoardState();
         toast(R.string.board_new);
         ensureBoardAsync();
@@ -825,7 +842,9 @@ public class MainActivity extends AppCompatActivity implements BoardAdapter.List
                 .setNegativeButton(R.string.key_cancel, null)
                 .create();
         dlg.setOnShowListener(x -> dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-            String bid = board.getText().toString().trim().toLowerCase(Locale.ROOT);
+            // Formatted codes are fine: 7140-A973-CFE1-946D is stored as 7140a973cfe1946d.
+            String bid = board.getText().toString()
+                    .replaceAll("[\\s\\-]", "").toLowerCase(Locale.ROOT).trim();
             if (!bid.isEmpty() && !bid.matches("^[a-f0-9]{16}$")) {
                 toast(R.string.board_bad);
                 return;

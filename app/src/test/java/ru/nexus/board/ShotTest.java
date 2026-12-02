@@ -10,6 +10,7 @@ import android.graphics.Paint;
 import android.view.View;
 import android.view.View.MeasureSpec;
 
+import org.junit.Assume;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
@@ -22,6 +23,8 @@ import org.robolectric.shadows.ShadowLooper;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.lang.reflect.Method;
 
 @RunWith(RobolectricTestRunner.class)
@@ -31,6 +34,27 @@ public class ShotTest {
 
     private static final int W = 1080;
     private static final int H = 2340;
+
+    private static final String SHOT_BASE = "http://127.0.0.1:8788";
+
+    /**
+     * The shots need the live local board server. Without it the test skips
+     * instead of hanging ./gradlew test or dropping PNGs into ~.
+     */
+    private static void requireServer() {
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(SHOT_BASE + "/api/health").openConnection();
+            c.setConnectTimeout(1500);
+            c.setReadTimeout(1500);
+            Assume.assumeTrue("local board server on " + SHOT_BASE + " is not up",
+                    c.getResponseCode() == 200);
+        } catch (java.io.IOException e) {
+            Assume.assumeTrue("local board server on " + SHOT_BASE + " is not up: " + e, false);
+        } finally {
+            if (c != null) c.disconnect();
+        }
+    }
 
     private static Bitmap render(View root, int w, int h) {
         root.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY),
@@ -70,12 +94,14 @@ public class ShotTest {
 
     @Test
     public void boardScreenshot() throws Exception {
+        requireServer();
         MainActivity activity = launch();
         save(render(activity.getWindow().getDecorView(), W, H), "board-en.png");
     }
 
     @Test
     public void keyScreenshot() throws Exception {
+        requireServer();
         MainActivity activity = launch();
         Method open = MainActivity.class.getDeclaredMethod("openConnect");
         open.setAccessible(true);

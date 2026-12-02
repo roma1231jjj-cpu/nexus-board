@@ -229,12 +229,19 @@ namespace NexusBoard.Cli
             return b.TrimEnd('/');
         }
 
+        /// <summary>Code as typed: 7140-A973-CFE1-946D → 7140a973cfe1946d.</summary>
+        public static string NormalizeCode(string s)
+        {
+            return System.Text.RegularExpressions.Regex.Replace(s ?? "", "[\\s\\-]", "")
+                .ToLowerInvariant();
+        }
+
         public static string BoardId()
         {
             try
             {
                 var st = NexusBoard.Settings.Load();
-                string id = (st.Board ?? "").Trim().ToLowerInvariant();
+                string id = NormalizeCode(st.Board);
                 return System.Text.RegularExpressions.Regex.IsMatch(id, "^[a-f0-9]{16}$") ? id : "";
             }
             catch (Exception) { return ""; }
@@ -405,7 +412,7 @@ namespace NexusBoard.Cli
                 NexusBoard.Settings s = NexusBoard.Settings.Load();
                 if (s == null) return;
                 string b = (s.Base ?? "").Trim().TrimEnd('/');
-                string board = (s.Board ?? "").Trim().ToLowerInvariant();
+                string board = Store.NormalizeCode(s.Board);
                 string key = (s.Key ?? "").Trim();
                 // A public board needs no key; requiring one made an empty
                 // key silently fall back to the local file.
@@ -1143,6 +1150,18 @@ namespace NexusBoard.Cli
             "clear"
         };
 
+        static readonly HashSet<string> SwitchFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "json", "no-ui", "local", "offline"
+        };
+
+        static bool IsKnownFlag(string a)
+        {
+            string k = KeyOf(a);
+            return k != null && (ValueFlags.Contains(k) || OptionalValueFlags.Contains(k)
+                    || SwitchFlags.Contains(k) || IsVerb(k));
+        }
+
         static bool IsVerb(string key)
         {
             return Array.IndexOf(CommandVerbs, key) >= 0;
@@ -1173,14 +1192,6 @@ namespace NexusBoard.Cli
             return null;
         }
 
-        /// <summary>A value may start with a dash followed by a space, e.g. "- пункт".</summary>
-        static bool IsValueToken(string a)
-        {
-            if (string.IsNullOrEmpty(a)) return false;
-            if (a == "-" || a.StartsWith("- ") || a.StartsWith("-- ")) return true;
-            return KeyOf(a) == null;
-        }
-
         static Dictionary<string, string> Parse(string[] args, out string cmd)
         {
             var d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -1202,16 +1213,17 @@ namespace NexusBoard.Cli
                 }
                 if (ValueFlags.Contains(key))
                 {
-                    // необязательные значения команд (--start --note ...)
-                    // не должны съедать следующий флаг как значение
+                    // Значение после флага-параметра — это значение, даже если
+                    // оно выглядит как флаг (---, --foo, -пункт). Настоящие
+                    // флаги не съедаются: --start --note остаётся без значения.
                     string val = "";
-                    if (i + 1 < args.Length && IsValueToken(args[i + 1])) val = args[++i];
+                    if (i + 1 < args.Length && !IsKnownFlag(args[i + 1])) val = args[++i];
                     d[key] = val;
                 }
                 else if (OptionalValueFlags.Contains(key))
                 {
                     string val = "";
-                    if (i + 1 < args.Length && IsValueToken(args[i + 1])) val = args[++i];
+                    if (i + 1 < args.Length && !IsKnownFlag(args[i + 1])) val = args[++i];
                     d[key] = val;
                 }
                 else d[key] = "";
@@ -1306,7 +1318,7 @@ namespace NexusBoard.Cli
         static bool ChatTarget(NexusBoard.Settings s, string board, out string target, out string err)
         {
             err = null;
-            string given = (board ?? "").Trim().ToLowerInvariant();
+            string given = Store.NormalizeCode(board);
             if (given.Length > 0)
             {
                 if (!IsBoardId(given))
@@ -1318,7 +1330,7 @@ namespace NexusBoard.Cli
                 target = given;
                 return true;
             }
-            string own = (s.Board ?? "").Trim().ToLowerInvariant();
+            string own = Store.NormalizeCode(s.Board);
             if (own.Length == 0)
             {
                 target = null;

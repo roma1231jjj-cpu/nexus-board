@@ -157,12 +157,23 @@ public final class Prefs {
             id = p.boardId();
             if (validBoardId(id)) return id;
             try {
+                // A saved key is the key of another board, not the site token:
+                // the server would lock the fresh board with it, and a
+                // malformed key fails /api/b/new outright. Create keyless.
+                String key = p.key().trim();
+                if (!validKey(key)) {
+                    key = "";
+                    p.key("");
+                }
                 // The site token gates /api/b/new; without it an owner with
                 // no board yet could never create the first one.
-                JSONObject o = Api.postJson(p.base() + "/api/b/new", p.key(), "{}");
+                JSONObject o = Api.postJson(p.base() + "/api/b/new", key, "{}");
                 String fresh = o.optString("id", "").trim().toLowerCase(java.util.Locale.ROOT);
                 if (validBoardId(fresh)) {
                     p.boardId(fresh);
+                    // A board created without any key is personal: /api/train
+                    // stays closed and the training tab must not appear.
+                    if (key.isEmpty()) p.personal(true);
                     return fresh;
                 }
             } catch (Exception ignored) {
@@ -173,5 +184,9 @@ public final class Prefs {
 
     public static boolean validBoardId(String id) {
         return id != null && id.matches("^[a-f0-9]{16}$");
+    }
+
+    public static boolean validKey(String k) {
+        return k != null && k.matches("^[a-f0-9]{16}$");
     }
 }
