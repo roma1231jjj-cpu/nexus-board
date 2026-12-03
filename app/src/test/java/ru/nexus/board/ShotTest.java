@@ -41,6 +41,14 @@ public class ShotTest {
      * The shots need the live local board server. Without it the test skips
      * instead of hanging ./gradlew test or dropping PNGs into ~.
      */
+    private static void requireShots() {
+        // Screenshots are written only by the dedicated app:shots task:
+        // plain unit tests skip here and never touch the file system.
+        Assume.assumeTrue("set -Dnexus.shots.dir=... (only the app:shots task does)",
+                System.getProperty("nexus.shots.dir") != null);
+        requireServer();
+    }
+
     private static void requireServer() {
         HttpURLConnection c = null;
         try {
@@ -68,7 +76,9 @@ public class ShotTest {
     }
 
     private static void save(Bitmap bmp, String name) throws Exception {
-        File dir = new File(System.getProperty("user.home"), "board-shots");
+        // Only the app:shots task runs these tests; it passes -Dnexus.shots.dir.
+        // Default keeps the PNGs inside the module's build/ directory.
+        File dir = new File(System.getProperty("nexus.shots.dir", "build/shots"));
         dir.mkdirs();
         File out = new File(dir, name);
         try (FileOutputStream fos = new FileOutputStream(out)) {
@@ -94,14 +104,14 @@ public class ShotTest {
 
     @Test
     public void boardScreenshot() throws Exception {
-        requireServer();
+        requireShots();
         MainActivity activity = launch();
         save(render(activity.getWindow().getDecorView(), W, H), "board-en.png");
     }
 
     @Test
     public void keyScreenshot() throws Exception {
-        requireServer();
+        requireShots();
         MainActivity activity = launch();
         Method open = MainActivity.class.getDeclaredMethod("openConnect");
         open.setAccessible(true);

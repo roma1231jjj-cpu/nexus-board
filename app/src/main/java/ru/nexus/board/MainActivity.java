@@ -721,36 +721,39 @@ public class MainActivity extends AppCompatActivity implements BoardAdapter.List
     }
 
     /**
-     * Reads one parameter (b or k) from a share link. The name must sit at
-     * the start of the string or right after '?' or '/', the value runs to
-     * the next '&', '#' or whitespace. Case and percent-encoding survive.
+     * Reads one parameter (b or k) from a share link. The name must sit at a
+     * parameter boundary ('?' '&amp;' '#' or the start of the text) and be
+     * followed immediately by '=', otherwise a 'b' inside the host or path
+     * would swallow the link. The value runs to the next '&amp;', '#' or
+     * whitespace and is percent-decoded.
      */
     private static String linkParam(String text, String name) {
-        if (text == null) return "";
-        String lower = name.toLowerCase(Locale.ROOT);
-        String upper = name.toUpperCase(Locale.ROOT);
+        if (text == null || name == null || name.isEmpty()) return "";
+        String low = text.toLowerCase(Locale.ROOT);
+        String n = name.toLowerCase(Locale.ROOT);
         int i = 0;
         while (true) {
-            int at = -1;
-            int a1 = text.indexOf(lower, i);
-            int a2 = text.indexOf(upper, i);
-            if (a1 >= 0 && (a2 < 0 || a1 < a2)) at = a1;
-            else if (a2 >= 0) at = a2;
+            int at = low.indexOf(n, i);
             if (at < 0) return "";
-            char prev = at == 0 ? '?' : text.charAt(at - 1);
-            if (prev == '?' || prev == '&' || prev == '/' || prev == '#'
-                    || prev == ' ' || prev == '\t' || prev == '\n' || prev == '\r') {
-                int end = at + name.length();
+            int after = at + n.length();
+            boolean boundary = at == 0;
+            if (!boundary) {
+                char prev = text.charAt(at - 1);
+                boundary = prev == '?' || prev == '&' || prev == '#'
+                        || prev == ' ' || prev == '\t' || prev == '\n' || prev == '\r';
+            }
+            if (boundary && after < text.length() && text.charAt(after) == '=') {
+                int end = after + 1;
                 while (end < text.length()) {
                     char c = text.charAt(end);
                     if (c == '&' || c == '#' || c == ' ' || c == '\n' || c == '\r' || c == '\t') break;
                     end++;
                 }
-                String v = text.substring(at + name.length(), end).trim();
+                String v = text.substring(after + 1, end).trim();
                 try { v = Uri.decode(v); } catch (Exception ignored) { }
                 return v;
             }
-            i = at + name.length();
+            i = after;
         }
     }
 
@@ -762,7 +765,7 @@ public class MainActivity extends AppCompatActivity implements BoardAdapter.List
         String key = linkParam(v, "k");
         if (Prefs.validBoardId(board)) {
             prefs.boardId(board);
-            if (!key.isEmpty()) {
+            if (Prefs.validKey(key)) {
                 // A k= from a link is usually the key of someone else's
                 // board: training stays closed. Only a key identical to the
                 // saved one (the owner re-pasting own link) keeps it.
@@ -770,6 +773,8 @@ public class MainActivity extends AppCompatActivity implements BoardAdapter.List
                 prefs.key(key);
                 prefs.personal(!own);
             } else {
+                // No key, or a key the server would reject: open the board
+                // as public and leave the saved key untouched.
                 prefs.personal(false);
             }
             resetBoardState();

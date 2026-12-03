@@ -30,8 +30,8 @@ namespace NexusBoard
         static extern bool PrintWindow(IntPtr hWnd, IntPtr hdc, uint flags);
 
         public const string Version = "2.2.8";
-        // 2.2.7 = 23, 2.2.8 = 24.
-        public const int VersionCode = 23;
+        // 2.2.7 = 23, 2.2.8 = 24 (server/app/pc/latest.json объявляет 24).
+        public const int VersionCode = 24;
         public static bool OpenKeyOnStart = false;
         public const string UpdateArg = "/update";
 
@@ -3036,28 +3036,44 @@ namespace NexusBoard
             return sb.ToString();
         }
 
-        /// <summary>Value of ?name= or &name= up to the next parameter; null when absent.</summary>
+        /// <summary>
+        /// Value of ?name= up to the next parameter; null when absent. The
+        /// name must sit at a parameter boundary ('?' '&amp;' '#' or the start)
+        /// and be followed immediately by '=', otherwise a 'b' inside the
+        /// host or path would swallow the link. The value is percent-decoded.
+        /// </summary>
         internal static string LinkParamValue(string text, string name)
         {
+            if (string.IsNullOrEmpty(text) || string.IsNullOrEmpty(name)) return null;
+            string low = text.ToLowerInvariant();
+            string n = name.ToLowerInvariant();
             int i = 0;
             while (true)
             {
-                int at = text.IndexOf(name, i, StringComparison.OrdinalIgnoreCase);
+                int at = low.IndexOf(n, i, StringComparison.Ordinal);
                 if (at < 0) return null;
-                char prev = at == 0 ? '?' : text[at - 1];
-                if (prev == '?' || prev == '&' || prev == '/' || prev == '#'
-                        || prev == ' ' || prev == '\t' || prev == '\n' || prev == '\r')
+                int after = at + n.Length;
+                bool boundary = at == 0;
+                if (!boundary)
                 {
-                    int end = at + name.Length;
+                    char prev = text[at - 1];
+                    boundary = prev == '?' || prev == '&' || prev == '#'
+                        || prev == ' ' || prev == '\t' || prev == '\n' || prev == '\r';
+                }
+                if (boundary && after < text.Length && text[after] == '=')
+                {
+                    int end = after + 1;
                     while (end < text.Length)
                     {
                         char c = text[end];
                         if (c == '&' || c == '#' || c == ' ' || c == '\n' || c == '\r' || c == '\t') break;
                         end++;
                     }
-                    return text.Substring(at + name.Length, end - at - name.Length).Trim();
+                    string v = text.Substring(after + 1, end - after - 1).Trim();
+                    try { v = Uri.UnescapeDataString(v); } catch { }
+                    return v;
                 }
-                i = at + name.Length;
+                i = after;
             }
         }
 

@@ -94,3 +94,22 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1")
 }
+
+// Скриншоты пишет только задача app:shots: обычные unit-тесты ShotTest не запускают
+// и на диск ничего не пишут. PNG кладутся в build/shots
+// (переопределяется -Dnexus.shots.dir=...).
+tasks.withType<Test>().configureEach {
+    if (name != "shots") exclude("**/ShotTest.class")
+}
+
+tasks.register<Test>("shots") {
+    group = "verification"
+    include("**/ShotTest.class")
+    description = "Скриншоты приложения: нужен локальный сервер :8788, PNG в build/shots"
+    dependsOn("compileDebugUnitTestJavaWithJavac")
+    val unitTest = tasks.named("testDebugUnitTest", Test::class.java)
+    classpath = unitTest.get().classpath
+    testClassesDirs = unitTest.get().testClassesDirs
+    systemProperty("nexus.shots.dir",
+        layout.buildDirectory.dir("shots").get().asFile.absolutePath)
+}

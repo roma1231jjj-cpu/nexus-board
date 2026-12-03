@@ -1155,13 +1155,6 @@ namespace NexusBoard.Cli
             "json", "no-ui", "local", "offline"
         };
 
-        static bool IsKnownFlag(string a)
-        {
-            string k = KeyOf(a);
-            return k != null && (ValueFlags.Contains(k) || OptionalValueFlags.Contains(k)
-                    || SwitchFlags.Contains(k) || IsVerb(k));
-        }
-
         static bool IsVerb(string key)
         {
             return Array.IndexOf(CommandVerbs, key) >= 0;
@@ -1187,9 +1180,24 @@ namespace NexusBoard.Cli
         static string KeyOf(string a)
         {
             if (string.IsNullOrEmpty(a)) return null;
-            if (a.StartsWith("--")) return a.Substring(2).Trim().ToLowerInvariant();
-            if (a.Length >= 2 && a[0] == '-' && !char.IsDigit(a[1])) return a.Substring(1).Trim().ToLowerInvariant();
-            return null;
+            string body;
+            if (a.StartsWith("--")) body = a.Substring(2);
+            else if (a.Length >= 2 && a[0] == '-' && !char.IsDigit(a[1])) body = a.Substring(1);
+            else return null;
+            // --flag=value: имя флага — до первого '=', значение после него.
+            int eq = body.IndexOf('=');
+            if (eq >= 0) body = body.Substring(0, eq);
+            return body.Trim().ToLowerInvariant();
+        }
+
+        /// <summary>Значение из токена --flag=value; null, если '=' в токене нет.</summary>
+        static string InlineValue(string a)
+        {
+            if (string.IsNullOrEmpty(a)) return null;
+            int eq = a.IndexOf('=');
+            if (eq <= 0) return null;
+            if (KeyOf(a.Substring(0, eq)) == null) return null;
+            return a.Substring(eq + 1);
         }
 
         static Dictionary<string, string> Parse(string[] args, out string cmd)
@@ -1211,20 +1219,22 @@ namespace NexusBoard.Cli
                     order.Add(a);
                     continue;
                 }
-                if (ValueFlags.Contains(key))
+                if (ValueFlags.Contains(key) || OptionalValueFlags.Contains(key))
                 {
-                    // Значение после флага-параметра — это значение, даже если
-                    // оно выглядит как флаг (---, --foo, -пункт). Настоящие
-                    // флаги не съедаются: --start --note остаётся без значения.
-                    string val = "";
-                    if (i + 1 < args.Length && !IsKnownFlag(args[i + 1])) val = args[++i];
-                    d[key] = val;
-                }
-                else if (OptionalValueFlags.Contains(key))
-                {
-                    string val = "";
-                    if (i + 1 < args.Length && !IsKnownFlag(args[i + 1])) val = args[++i];
-                    d[key] = val;
+                    // --флаг=значение задаёт значение прямо в токене:
+                    // --note=--done не путается с командой --done.
+                    string inline = InlineValue(a);
+                    if (inline != null)
+                    {
+                        d[key] = inline;
+                    }
+                    else
+                    {
+                        // Токен после флага-параметра — всегда его значение,
+                        // даже если он выглядит как флаг:
+                        // --note --done, --start ---, -пункт.
+                        d[key] = i + 1 < args.Length ? args[++i] : "";
+                    }
                 }
                 else d[key] = "";
 
@@ -1887,6 +1897,39 @@ namespace NexusBoard.Cli
             }
             try
             {
+                // Разбор аргументов: значение после value-флага — всегда значение.
+                string cmd;
+                var noteDone = Parse(new[] { "--note", "--done" }, out cmd);
+                if (Get(noteDone, "note") != "--done" || cmd != "note")
+                {
+                    Out("SELFTEST FAIL: --note --done");
+                    return 1;
+                }
+                var startDash = Parse(new[] { "--start", "---" }, out cmd);
+                if (Get(startDash, "start") != "---" || cmd != "start")
+                {
+                    Out("SELFTEST FAIL: --start ---");
+                    return 1;
+                }
+                var noteItem = Parse(new[] { "--note", "-пункт" }, out cmd);
+                if (Get(noteItem, "note") != "-пункт")
+                {
+                    Out("SELFTEST FAIL: --note -пункт");
+                    return 1;
+                }
+                var inlineNote = Parse(new[] { "--note=--done", "t3" }, out cmd);
+                if (Get(inlineNote, "note") != "--done")
+                {
+                    Out("SELFTEST FAIL: --note=--done");
+                    return 1;
+                }
+                if (!ShouldRunAsCli(new[] { "--note=--done" })
+                        || !ShouldRunAsCli(new[] { "--note", "--done" }))
+                {
+                    Out("SELFTEST FAIL: ShouldRunAsCli с --флаг=значение");
+                    return 1;
+                }
+
                 string file = Path.Combine(dir, "tasks.json");
                 var b = new Board();
                 b.Mode = "night";
@@ -1985,6 +2028,8 @@ namespace NexusBoard.Cli
                 "  --selftest        самотест чтения/записи tasks.json",
                 "  --path            путь к tasks.json и активный источник данных",
                 "  --help, -h, --?   эта справка",
+                "  Флаг=значение: --note=--done не путается с командой --done.",
+                "  Токен сразу после value-флага — всегда его значение: --note --done, --start ---, -пункт.",
                 "",
                 "Хранилище: настройки Base + Key + Board есть → все команды идут на серверную доску",
                 "(та же, что в окне, на телефоне и на сайте). Локальный data/tasks.json — только с --local.",
@@ -2027,6 +2072,8 @@ namespace NexusBoard.Cli
                 "  --selftest        self test of tasks.json read/write",
                 "  --path            path to tasks.json and the active data source",
                 "  --help, -h, --?   this help",
+                "  --flag=value works too: --note=--done is not confused with the --done command.",
+                "  The token right after a value flag is always its value: --note --done, --start ---, -item.",
                 "",
                 "Storage: when settings have Base + Key + Board, every command goes to the server board",
                 "(the same one the window, the phone and the site use). Local data/tasks.json — only with --local.",

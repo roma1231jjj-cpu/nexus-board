@@ -157,23 +157,18 @@ public final class Prefs {
             id = p.boardId();
             if (validBoardId(id)) return id;
             try {
-                // A saved key is the key of another board, not the site token:
-                // the server would lock the fresh board with it, and a
-                // malformed key fails /api/b/new outright. Create keyless.
-                String key = p.key().trim();
-                if (!validKey(key)) {
-                    key = "";
-                    p.key("");
-                }
-                // The site token gates /api/b/new; without it an owner with
-                // no board yet could never create the first one.
-                JSONObject o = Api.postJson(p.base() + "/api/b/new", key, "{}");
+                // A new board is always created keyless: a saved key belongs
+                // to another board and would silently lock the fresh one.
+                // A key only matters when an existing board is opened via its
+                // link, so the saved key is reset here.
+                p.key("");
+                JSONObject o = Api.postJson(p.base() + "/api/b/new", "", "{}");
                 String fresh = o.optString("id", "").trim().toLowerCase(java.util.Locale.ROOT);
                 if (validBoardId(fresh)) {
                     p.boardId(fresh);
                     // A board created without any key is personal: /api/train
                     // stays closed and the training tab must not appear.
-                    if (key.isEmpty()) p.personal(true);
+                    p.personal(true);
                     return fresh;
                 }
             } catch (Exception ignored) {
@@ -186,7 +181,8 @@ public final class Prefs {
         return id != null && id.matches("^[a-f0-9]{16}$");
     }
 
+    /** Сервер допускает ключи 8–64 из букв, цифр, _ и -; 16-hex тоже валиден. */
     public static boolean validKey(String k) {
-        return k != null && k.matches("^[a-f0-9]{16}$");
+        return k != null && k.matches("^[A-Za-z0-9_-]{8,64}$");
     }
 }
