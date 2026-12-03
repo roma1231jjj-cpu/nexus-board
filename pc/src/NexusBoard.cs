@@ -15,9 +15,9 @@ using System.Web.Script.Serialization;
 [assembly: System.Reflection.AssemblyTitle("Nexus Board")]
 [assembly: System.Reflection.AssemblyProduct("Nexus Board")]
 [assembly: System.Reflection.AssemblyCompany("Nexus x AutSquad")]
-[assembly: System.Reflection.AssemblyFileVersion("2.2.8")]
-[assembly: System.Reflection.AssemblyVersion("2.2.8")]
-[assembly: System.Reflection.AssemblyInformationalVersion("2.2.8")]
+[assembly: System.Reflection.AssemblyFileVersion("2.2.9")]
+[assembly: System.Reflection.AssemblyVersion("2.2.9")]
+[assembly: System.Reflection.AssemblyInformationalVersion("2.2.9")]
 
 namespace NexusBoard
 {
@@ -29,9 +29,9 @@ namespace NexusBoard
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         static extern bool PrintWindow(IntPtr hWnd, IntPtr hdc, uint flags);
 
-        public const string Version = "2.2.8";
+        public const string Version = "2.2.9";
         // 2.2.7 = 23, 2.2.8 = 24 (server/app/pc/latest.json объявляет 24).
-        public const int VersionCode = 24;
+        public const int VersionCode = 25;
         public static bool OpenKeyOnStart = false;
         public const string UpdateArg = "/update";
 
