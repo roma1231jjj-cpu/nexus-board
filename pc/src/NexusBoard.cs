@@ -60,7 +60,8 @@ namespace NexusBoard
             // неизвестный флаг раньше поднимал окно и висел — печатаем справку
             if (args.Length >= 1 && args[0].StartsWith("--") &&
                 args[0] != "--shot" && args[0] != "--shotkey" && args[0] != "--theme" &&
-                args[0] != "--lang" && args[0] != "--view" && args[0] != "--open-key")
+                args[0] != "--lang" && args[0] != "--view" && args[0] != "--open-key" &&
+                args[0] != "--fps-test")
             {
                 AttachConsole(-1);
                 Console.WriteLine(NexusBoard.Cli.Cli.HelpText());
@@ -127,6 +128,8 @@ namespace NexusBoard
             {
                 try { ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12; } catch { }
             }
+
+            if (Array.IndexOf(args, "--fps-test") >= 0) MainForm.FpsTest = true;
 
             if (args.Length >= 1 && args[0] == "/selftest")
             {
@@ -881,6 +884,17 @@ namespace NexusBoard
             BackColor = Color.Transparent;
         }
 
+        /// <summary>
+        /// Прозрачные дети поверх Round — главный тормоз: Label с BackColor=Transparent
+        /// заставляет GDI перерисовывать родителя (заливка+антиалиасная рамка) для каждого
+        /// лейбла на каждый кадр. Opaque-дети убирают этот каскад.
+        /// </summary>
+        public void OpaqueChildren()
+        {
+            foreach (Control c in Controls)
+                if (c.BackColor == Color.Transparent) c.BackColor = Fill;
+        }
+
         protected override void OnPaint(PaintEventArgs e)
         {
             base.OnPaint(e);
@@ -942,6 +956,23 @@ namespace NexusBoard
         List<Dictionary<string, object>> feed = new List<Dictionary<string, object>>();
         int listCardWidth = 680;
         string blocksVersion = "";
+        // Сигнатуры последнего отрисованного состояния: если данные не менялись,
+        // список/вкладки не пересобираются и не инвалидируются (раньше — полный rebuild каждые 10 с).
+        string listSig = "";
+        string tabsSig = "";
+        public static bool FpsTest;
+        System.Diagnostics.Stopwatch fpsWatch;
+
+        void FpsLog(string s)
+        {
+            try
+            {
+                System.IO.File.AppendAllText(
+                    System.IO.Path.Combine(System.IO.Path.GetTempPath(), "nexusboard-fps.txt"),
+                    DateTime.Now.ToString("HH:mm:ss.fff ") + s + Environment.NewLine);
+            }
+            catch { }
+        }
         List<ChatMsg> chatMsgs = new List<ChatMsg>();
         long chatLast = 0;
         Dictionary<string, object> train;
@@ -1531,6 +1562,8 @@ namespace NexusBoard
         {
             if (trainView && !HasNexusKey()) trainView = false;
             if (list != null) renderedWidth = list.ClientSize.Width;
+            if (FpsTest && fpsWatch == null) fpsWatch = System.Diagnostics.Stopwatch.StartNew();
+            var sw = FpsTest ? System.Diagnostics.Stopwatch.StartNew() : null;
             RenderTabs();
             if (chatView) RenderChat();
             else if (trainView) RenderTraining();
@@ -1543,11 +1576,21 @@ namespace NexusBoard
                     ? L.T("loading")
                     : (L.Lang == "en" ? "updated " : "обновлено ") + lastSync.ToString("HH:mm");
             }
-            Invalidate();
+            // Полный Invalidate() формы здесь был причиной «10 Гц»: каждый тик опроса
+            // перерисовывал всё окно, включая статичный градиент. Дети инвалидируются сами.
+            if (sw != null) FpsLog("render " + sw.ElapsedMilliseconds + "ms controls=" + (list != null ? list.Controls.Count : 0)
+                + " sig=" + (listSig == null ? 0 : listSig.Length) + "#" + (listSig == null ? 0 : listSig.GetHashCode()));
         }
 
         void RenderTabs()
         {
+            var sb = new System.Text.StringBuilder("tabs|")
+                .Append(activeSection).Append('|').Append(trainView).Append(chatView).Append(viewsView)
+                .Append('|').Append(HasNexusKey()).Append('|').Append(th.Name).Append('|').Append(L.Lang);
+            foreach (var s in sections) sb.Append(s.Id).Append(':').Append(s.Name).Append(';');
+            string sig = sb.ToString();
+            if (sig == tabsSig) return;
+            tabsSig = sig;
             ClearControls(tabs);
             tabs.Controls.Add(TabChip(L.T("tab_board"), "__board", !trainView && !chatView && !viewsView));
             tabs.Controls.Add(TabChip(L.T("tab_views"), "__views", viewsView));
@@ -1699,6 +1742,7 @@ namespace NexusBoard
             chip.MouseEnter += (s, e) => { if (!active) chip.BorderColor = th.Accent; };
             chip.MouseLeave += (s, e) => { if (!active) chip.BorderColor = th.Line; };
             chip.Controls.Add(lb);
+            chip.OpaqueChildren();
             return chip;
         }
 
@@ -2131,6 +2175,7 @@ namespace NexusBoard
                     Font = FontCache.Get("Segoe UI", 10f, FontStyle.Regular)
                 });
             }
+            card.OpaqueChildren();
             return card;
         }
 
@@ -2150,6 +2195,23 @@ namespace NexusBoard
 
         void RenderViews()
         {
+            var sb = new System.Text.StringBuilder("views|")
+                .Append(blocksVersion).Append('|').Append(feed.Count).Append('|')
+                .Append(listCardWidth).Append('|').Append(th.Name).Append('|').Append(L.Lang);
+            if (feed.Count > 0)
+            {
+                var last = feed[feed.Count - 1];
+                sb.Append('|').Append(S(last, "id")).Append(':').Append(S(last, "ts"));
+            }
+            foreach (var b in blocks)
+            {
+                sb.Append('|').Append(S(b, "id")).Append(S(b, "kind")).Append(S(b, "title"));
+                var body = Sub(b, "body");
+                if (body != null) sb.Append(S(body, "text")).Append(S(body, "value"));
+            }
+            string sig = sb.ToString();
+            if (sig == listSig) return;
+            listSig = sig;
             list.SuspendLayout();
             ClearControls(list);
             listCardWidth = Math.Max(420, list.ClientSize.Width - 58);
@@ -2188,9 +2250,9 @@ namespace NexusBoard
                     BackColor = Color.Transparent,
                     Font = FontCache.Get("Segoe UI", 10f, FontStyle.Regular)
                 });
+                empty.OpaqueChildren();
                 list.Controls.Add(empty);
                 list.ResumeLayout();
-            list.Invalidate(true);
                 return;
             }
             foreach (var b in blocks) list.Controls.Add(ViewCard(b));
@@ -2209,8 +2271,6 @@ namespace NexusBoard
 
         void RenderTasks()
         {
-            list.SuspendLayout();
-            ClearControls(list);
             listCardWidth = Math.Max(420, list.ClientSize.Width - 58);
             var shown = tasks.Where(t => activeSection == "" || t.Section == activeSection).ToList();
             shown.Sort((a, b) =>
@@ -2219,6 +2279,17 @@ namespace NexusBoard
                 if (ra != rb) return ra.CompareTo(rb);
                 return b.Progress.CompareTo(a.Progress);
             });
+            var sb = new System.Text.StringBuilder("tasks|")
+                .Append(activeSection).Append('|').Append(listCardWidth).Append('|')
+                .Append(th.Name).Append('|').Append(L.Lang).Append('|').Append(shown.Count);
+            foreach (var t in shown)
+                sb.Append('|').Append(t.Id).Append('\x1').Append(t.Title).Append('\x1').Append(t.Note)
+                    .Append('\x1').Append(t.Status).Append('\x1').Append(t.Progress);
+            string sig = sb.ToString();
+            if (sig == listSig) return;
+            listSig = sig;
+            list.SuspendLayout();
+            ClearControls(list);
 
             if (shown.Count == 0)
             {
@@ -2256,12 +2327,12 @@ namespace NexusBoard
                     Font = FontCache.Get("Segoe UI", 10f, FontStyle.Regular)
                 };
                 empty.Controls.Add(txt);
+                empty.OpaqueChildren();
                 list.Controls.Add(empty);
             }
 
             foreach (var t in shown) list.Controls.Add(TaskCard(t));
             list.ResumeLayout();
-            list.Invalidate(true);
         }
 
         static int Rank(string status)
@@ -2375,6 +2446,7 @@ namespace NexusBoard
             foreach (Control c in card.Controls) c.Click += open;
             card.MouseEnter += (s, e) => card.BorderColor = th.Accent;
             card.MouseLeave += (s, e) => card.BorderColor = th.Line;
+            card.OpaqueChildren();
 
             return card;
         }
@@ -2459,9 +2531,16 @@ namespace NexusBoard
 
         void RenderChat()
         {
+            int width = Math.Max(320, list.ClientSize.Width - 60);
+            var sb = new System.Text.StringBuilder("chat|")
+                .Append(chatMsgs.Count).Append('|').Append(chatLast).Append('|').Append(width)
+                .Append('|').Append(th.Name).Append('|').Append(L.Lang);
+            if (chatMsgs.Count > 0) sb.Append('|').Append(chatMsgs[chatMsgs.Count - 1].Id);
+            string sig = sb.ToString();
+            if (sig == listSig) return;
+            listSig = sig;
             list.SuspendLayout();
             ClearControls(list);
-            int width = Math.Max(320, list.ClientSize.Width - 60);
 
             if (chatMsgs.Count == 0)
             {
@@ -2483,6 +2562,7 @@ namespace NexusBoard
                     Font = FontCache.Get("Segoe UI", 10f, FontStyle.Regular)
                 };
                 empty.Controls.Add(lb);
+                empty.OpaqueChildren();
                 list.Controls.Add(empty);
             }
 
@@ -2520,6 +2600,7 @@ namespace NexusBoard
                 bubble.Controls.Add(head);
                 bubble.Controls.Add(body);
                 bubble.Height = body.PreferredHeight + 52;
+                bubble.OpaqueChildren();
                 list.Controls.Add(bubble);
             }
 
@@ -2665,6 +2746,8 @@ namespace NexusBoard
 
         void RenderTraining()
         {
+            // сброс сигнатуры: другой вид мог перестроить список
+            listSig = "train|" + (train == null ? "null" : (Num(train, "pct").ToString("0") + "/" + Str(train, "step"))) + "|" + th.Name + L.Lang;
             ClearControls(list);
             list.FlowDirection = FlowDirection.TopDown;
             list.WrapContents = false;
@@ -2795,6 +2878,7 @@ namespace NexusBoard
             var card = new Round { Radius = 14, Fill = th.Card, BorderColor = th.Line, Size = new Size(width, 86), Margin = new Padding(0, 0, 12, 12) };
             card.Controls.Add(Abs(Txt(label.ToUpperInvariant(), th, 8f, true, th.Dim), 16, 14));
             card.Controls.Add(Abs(Txt(value, th, 14f, true, th.Text), 16, 38));
+            card.OpaqueChildren();
             return card;
         }
 
