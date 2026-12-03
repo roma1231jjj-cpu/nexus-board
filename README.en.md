@@ -60,6 +60,8 @@ curl -X POST https://board.nexus-your-heper.ru/api/b/new
 # → {"ok":true,"id":"0123456789abcdef"}
 ```
 
+The key is optional. To use your own, pass `{"key":"..."}` — 8 to 64 characters.
+
 All further requests carry that `id` in the `b` parameter:
 
 ```bash
