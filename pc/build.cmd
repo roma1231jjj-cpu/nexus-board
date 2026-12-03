@@ -58,6 +58,6 @@ echo BUILD FAILED
 exit /b 1
 
 :compile
-"%CSC%" /nologo /target:winexe /platform:anycpu /optimize+ %LV% %REFS% /out:"%OUT%" ^
+"%CSC%" /nologo /target:winexe /platform:anycpu /optimize+ %LV% %REFS% /win32icon:"%HERE%app.ico" /out:"%OUT%" ^
  "%HERE%src\NexusBoard.cs" "%HERE%src\BoardCli.cs"
 exit /b %errorlevel%

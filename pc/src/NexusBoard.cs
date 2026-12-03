@@ -963,6 +963,16 @@ namespace NexusBoard
         bool chatReloadPending;
         bool closing;
 
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                var cp = base.CreateParams;
+                cp.ExStyle |= 0x02000000; // WS_EX_COMPOSITED: окно+дети в один буфер, без расслоения
+                return cp;
+            }
+        }
+
         public MainForm()
         {
             settings = Settings.Load();
@@ -973,6 +983,8 @@ namespace NexusBoard
             boardId = settings.Board;
 
             Text = "Nexus Board";
+            ShowIcon = true;
+            try { Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
             Width = 1120;
             Height = 780;
             MinimumSize = new Size(880, 600);
