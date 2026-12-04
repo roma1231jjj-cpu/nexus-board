@@ -5,11 +5,19 @@ A task board that **your own AI** fills in. Phone and PC are linked by one key a
 Nexus × АутSquad · RU/EN · three themes · no accounts, no subscriptions
 
 ![Board](docs/en-board-midnight.png)
-![PC](docs/en-pc-board-midnight.png)
+![PC](docs/pc-ru-board-midnight.png)
 
 | Midnight | Frost | Graphite |
 |---|---|---|
-| <img src="docs/en-pc-board-midnight.png" width="260" alt="PC board, Midnight" /> | <img src="docs/en-pc-board-frost.png" width="260" alt="PC board, Frost" /> | <img src="docs/en-pc-board-graphite.png" width="260" alt="PC board, Graphite" /> |
+| <img src="docs/pc-ru-board-midnight.png" width="260" alt="PC board, Midnight" /> | <img src="docs/pc-ru-board-frost.png" width="260" alt="PC board, Frost" /> | <img src="docs/pc-ru-board-graphite.png" width="260" alt="PC board, Graphite" /> |
+
+## What's new in 2.2.12
+
+- **Design system v2 in WinForms**: near-black instead of violet, amber accent instead of glow, 4–12 px radii, flat cards with a status stripe and time — no glass, gradients or neon.
+- **Three themes, v2**: Midnight (near-black + amber), Frost (warm light, #F6F4EF canvas), Graphite (the same grey scale one step lighter).
+- **Interface states**: a loading skeleton, an honest empty state and a separate offline mode.
+- **Tab counters, a theme chip in the header, a status bar** with the version and server state.
+- **Speed**: card rendering ~360 ms instead of 1400–2000 (no transparency simulation, buffered scrolling, diff-based UI rebuild).
 
 ## How it works
 
@@ -41,7 +49,7 @@ Android 7+ (minSdk 24). APK updates are offered manually and checked with SHA-25
 - **Columns** Now / Next / Waiting / Done, notes, mode, percentages.
 - **Section tabs** — “Training”, “Sales”, “Home”. Your AI creates them through the API or you add them with the “+ section” button; they appear on phone and PC at once.
 - **Clean interface**: the main view is just the board and a `⋯` menu. F5 — refresh, Ctrl+N — new task, Ctrl+Alt+S — settings.
-- **Three themes**: Midnight (black + violet), Frost (white + blue), Graphite (graphite + mint).
+- **Three themes**: Midnight (near-black + amber), Frost (warm light), Graphite (graphite + amber).
 - **Russian and English** interface, the switch works instantly.
 - **“Connect” screen** — both keys and a short guide, the key is copied with one click.
 - **In-app updates** on both platforms.
@@ -130,6 +138,6 @@ The conversation lives in the same app: 💬 in the phone header, the “Chat”
 
 | Chat on PC | Key on the phone (type in groups or paste) |
 |---|---|
-| ![](docs/en-pc-chat.png) | ![](docs/en-key-android.png) |
+| ![](docs/pc-ru-chat-midnight.png) | ![](docs/en-key-android.png) |
 
 The key can be typed by hand in groups of four or pasted from the clipboard — the phone joins the PC board and the other way around.
