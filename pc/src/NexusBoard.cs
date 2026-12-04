@@ -15,9 +15,9 @@ using System.Web.Script.Serialization;
 [assembly: System.Reflection.AssemblyTitle("Nexus Board")]
 [assembly: System.Reflection.AssemblyProduct("Nexus Board")]
 [assembly: System.Reflection.AssemblyCompany("Nexus x AutSquad")]
-[assembly: System.Reflection.AssemblyFileVersion("2.2.11")]
-[assembly: System.Reflection.AssemblyVersion("2.2.11")]
-[assembly: System.Reflection.AssemblyInformationalVersion("2.2.11")]
+[assembly: System.Reflection.AssemblyFileVersion("2.2.12")]
+[assembly: System.Reflection.AssemblyVersion("2.2.12")]
+[assembly: System.Reflection.AssemblyInformationalVersion("2.2.12")]
 
 namespace NexusBoard
 {
@@ -29,7 +29,7 @@ namespace NexusBoard
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         static extern bool PrintWindow(IntPtr hWnd, IntPtr hdc, uint flags);
 
-        public const string Version = "2.2.11";
+        public const string Version = "2.2.12";
         // 2.2.7 = 23, 2.2.8 = 24 (server/app/pc/latest.json объявляет 24).
         public const int VersionCode = 27;
         public static bool OpenKeyOnStart = false;
@@ -96,7 +96,7 @@ namespace NexusBoard
                     if (!copied)
                     {
                         System.Windows.Forms.MessageBox.Show(
-                            "Не удалось заменить " + target + " — обновление не установлено.",
+                            "Не удалось заменить " + target + ", обновление не установлено.",
                             "Nexus Board", System.Windows.Forms.MessageBoxButtons.OK,
                             System.Windows.Forms.MessageBoxIcon.Warning);
                         return;
@@ -336,7 +336,7 @@ namespace NexusBoard
                 WordWrap = false,
                 AcceptsTab = true,
                 BorderStyle = BorderStyle.None,
-                BackColor = th.Name == "frost" ? Color.FromArgb(248, 249, 253) : Color.FromArgb(12, 10, 20),
+                BackColor = th.Canvas,
                 ForeColor = th.Text,
                 Font = FontCache.Get("Consolas", 10f, FontStyle.Regular),
                 Dock = DockStyle.Fill
@@ -458,7 +458,7 @@ namespace NexusBoard
                     Ui(() =>
                     {
                         MessageBox.Show(this,
-                            "На сервере уже более новая версия (v" + ver + ").\nСейчас подтяну её — свою правку скопируй заранее.",
+                            "На сервере уже более новая версия (v" + ver + ").\nСейчас подтяну её, свою правку скопируй заранее.",
                             "Nexus · конфликт версий", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                         version = ver;
                         if (!string.IsNullOrEmpty(fresh)) box.Text = fresh;
@@ -490,38 +490,91 @@ namespace NexusBoard
         }
     }
 
+    /// <summary>Токены Nexus Design System v2 (departments/tokens.json). Имена тем
+    /// прежние (midnight/frost/graphite), значения — v2: тёмные почти-чёрные,
+    /// светлая тёплая, акцент янтарный вместо фиолетового.</summary>
     class Theme
     {
         public string Name;
-        public Color Back, Back2, Panel, Card, Line, Text, Dim, Accent, AccentText, Chip;
+        public bool IsDark;
+        public Color Canvas, Surface, Raised, Overlay, Skeleton;
+        public Color BorderSubtle, BorderDefault, BorderStrong;
+        public Color TextPrimary, TextSecondary, TextTertiary, TextDisabled, TextOnAccent;
+        public Color AccentBase, AccentHover, AccentPressed, AccentSubtle, AccentFocus;
+        public Color Success, Danger, DangerSubtle, Info;
+        public Color TintHover, TintPressed;
+
+        public Color Back { get { return Canvas; } }
+        public Color Back2 { get { return Canvas; } }
+        public Color Panel { get { return Canvas; } }
+        public Color Card { get { return Surface; } }
+        public Color Line { get { return BorderSubtle; } }
+        public Color Text { get { return TextPrimary; } }
+        public Color Dim { get { return TextSecondary; } }
+        public Color Accent { get { return AccentBase; } }
+        public Color AccentText { get { return TextOnAccent; } }
+        public Color Chip { get { return Raised; } }
+
+        static Theme Dark(string name, Color canvas, Color surface, Color raised, Color overlay,
+            Color skeleton, Color borderSubtle, Color borderDefault, Color borderStrong)
+        {
+            return new Theme
+            {
+                Name = name,
+                IsDark = true,
+                Canvas = canvas, Surface = surface, Raised = raised, Overlay = overlay, Skeleton = skeleton,
+                BorderSubtle = borderSubtle, BorderDefault = borderDefault, BorderStrong = borderStrong,
+                TextPrimary = FromHex("#EDEEF0"), TextSecondary = FromHex("#A0A7B0"),
+                TextTertiary = FromHex("#6E7681"), TextDisabled = FromHex("#495059"),
+                TextOnAccent = FromHex("#17130A"),
+                AccentBase = FromHex("#E8A33D"), AccentHover = FromHex("#F2B14E"),
+                AccentPressed = FromHex("#CE8E2C"), AccentSubtle = FromHex("#2B2214"),
+                AccentFocus = FromHex("#F2B14E"),
+                Success = FromHex("#40A85B"),
+                Danger = FromHex("#E5534B"), DangerSubtle = FromHex("#2B1514"),
+                Info = FromHex("#548AF7"),
+                TintHover = FromHex("#16191D"), TintPressed = FromHex("#1B1E23")
+            };
+        }
 
         public static readonly Theme[] All =
         {
-            new Theme
-            {
-                Name = "midnight",
-                Back = Color.FromArgb(13, 11, 22), Back2 = Color.FromArgb(24, 18, 40), Panel = Color.FromArgb(23, 20, 36),
-                Card = Color.FromArgb(31, 27, 47), Line = Color.FromArgb(52, 46, 76),
-                Text = Color.FromArgb(240, 238, 250), Dim = Color.FromArgb(150, 143, 180),
-                Accent = Color.FromArgb(139, 108, 255), AccentText = Color.White, Chip = Color.FromArgb(58, 50, 88)
-            },
+            // тёмная v2: почти-чёрный #0B0C0E и 5 ступеней серого из спеки
+            Dark("midnight",
+                FromHex("#0B0C0E"), FromHex("#121417"), FromHex("#191C20"), FromHex("#20242A"), FromHex("#1A1D21"),
+                FromHex("#1F2328"), FromHex("#2A2F36"), FromHex("#3A414B")),
+            // светлая v2: тёплый светлый Things, канва #F6F4EF
             new Theme
             {
                 Name = "frost",
-                Back = Color.FromArgb(246, 248, 253), Back2 = Color.FromArgb(233, 240, 252), Panel = Color.White,
-                Card = Color.FromArgb(255, 255, 255), Line = Color.FromArgb(214, 223, 238),
-                Text = Color.FromArgb(22, 30, 48), Dim = Color.FromArgb(108, 122, 148),
-                Accent = Color.FromArgb(37, 99, 235), AccentText = Color.White, Chip = Color.FromArgb(226, 236, 252)
+                IsDark = false,
+                Canvas = FromHex("#F6F4EF"), Surface = FromHex("#FCFAF6"), Raised = FromHex("#FFFFFF"),
+                Overlay = FromHex("#FFFFFF"), Skeleton = FromHex("#ECE7DD"),
+                BorderSubtle = FromHex("#E8E3D8"), BorderDefault = FromHex("#D9D3C6"), BorderStrong = FromHex("#BFB8A8"),
+                TextPrimary = FromHex("#201E19"), TextSecondary = FromHex("#5C584E"),
+                TextTertiary = FromHex("#8A8578"), TextDisabled = FromHex("#B9B3A5"),
+                TextOnAccent = FromHex("#FFFFFF"),
+                AccentBase = FromHex("#9A650D"), AccentHover = FromHex("#845509"),
+                AccentPressed = FromHex("#6F4607"), AccentSubtle = FromHex("#F3E8CF"),
+                AccentFocus = FromHex("#9A650D"),
+                Success = FromHex("#2E8A44"),
+                Danger = FromHex("#C43D36"), DangerSubtle = FromHex("#F7E4E2"),
+                Info = FromHex("#2E6FBE"),
+                TintHover = FromHex("#EFEDE7"), TintPressed = FromHex("#EAE7DF")
             },
-            new Theme
-            {
-                Name = "graphite",
-                Back = Color.FromArgb(26, 29, 30), Back2 = Color.FromArgb(34, 38, 40), Panel = Color.FromArgb(38, 41, 42),
-                Card = Color.FromArgb(45, 48, 49), Line = Color.FromArgb(62, 66, 67),
-                Text = Color.FromArgb(236, 239, 238), Dim = Color.FromArgb(146, 154, 152),
-                Accent = Color.FromArgb(84, 214, 168), AccentText = Color.FromArgb(14, 24, 20), Chip = Color.FromArgb(56, 62, 61)
-            },
+            // вторая тёмная: та же серая шкала v2 на ступень светлее, тот же янтарь
+            Dark("graphite",
+                FromHex("#14161A"), FromHex("#1B1E23"), FromHex("#23262C"), FromHex("#2C3038"), FromHex("#1F2226"),
+                FromHex("#262B31"), FromHex("#333941"), FromHex("#454D58"))
         };
+
+        public static Color FromHex(string hex)
+        {
+            return Color.FromArgb(
+                Convert.ToInt32(hex.Substring(1, 2), 16),
+                Convert.ToInt32(hex.Substring(3, 2), 16),
+                Convert.ToInt32(hex.Substring(5, 2), 16));
+        }
 
         public static Theme Get(string name)
         {
@@ -589,7 +642,7 @@ namespace NexusBoard
             { "key", new[] { "ключ", "key" } },
             { "server", new[] { "Адрес сервера", "Server URL" } },
             { "sync", new[] { "Ключ синхронизации доски", "Board sync key" } },
-            { "sync_hint", new[] { "Один и тот же ключ на ПК и телефоне — одна доска. Можно набирать группами: 7140-A973-CFE1-946D.", "Same key on PC and phone means one shared board. You can type it in groups: 7140-A973-CFE1-946D." } },
+            { "sync_hint", new[] { "Один и тот же ключ на ПК и телефоне даёт одну доску. Можно набирать группами: 7140-A973-CFE1-946D.", "Same key on PC and phone means one shared board. You can type it in groups: 7140-A973-CFE1-946D." } },
             { "newboard", new[] { "Создать новую доску", "Create a new board" } },
             { "copied", new[] { "Ключ скопирован", "Key copied" } },
             { "save", new[] { "Сохранить", "Save" } },
@@ -619,7 +672,7 @@ namespace NexusBoard
             { "tab_chat", new[] { "Чат", "Chat" } },
             { "chat_hint", new[] { "Написать ИИ…", "Message the AI…" } },
             { "chat_send", new[] { "Отправить", "Send" } },
-            { "chat_empty", new[] { "Пока пусто. Напиши первым — я отвечу здесь.", "Nothing yet. Say hi — I will answer here." } },
+            { "chat_empty", new[] { "Пока пусто. Напиши первым, я отвечу здесь.", "Nothing yet. Say hi, I will answer here." } },
             { "chat_me", new[] { "ты", "you" } },
             { "chat_ai", new[] { "ИИ", "AI" } },
             { "tr_running", new[] { "идёт обучение", "training in progress" } },
@@ -634,7 +687,19 @@ namespace NexusBoard
             { "connect", new[] { "Как подключить", "How to connect" } },
             { "nexus_key", new[] { "Ключ Nexus (включает вкладку «Обучение»)", "Nexus key (unlocks the Training tab)" } },
             { "nexus_hint", new[] { "необязательно", "optional" } },
-            { "connect_body", new[] { "1. Это личная доска, ключ ниже.\n2. Тот же ключ на телефоне (долгое нажатие по заголовку) — одна доска на двух устройствах.\n3. ИИ заполняет её запросами POST /api/b/add?b=КЛЮЧ (title, note, status, progress).\n4. Вкладки-разделы: POST /api/b/section/add?b=КЛЮЧ.\n5. Данные идут через сайт, поэтому работает в любой сети.", "1. This is a personal board; its key is below.\n2. The same key on the phone (long-press the title) gives one board on both devices.\n3. An AI fills it with POST /api/b/add?b=KEY (title, note, status, progress).\n4. Tabs: POST /api/b/section/add?b=KEY.\n5. Data goes through the website, so it works on any network." } },
+            { "connect_body", new[] { "1. Это личная доска, ключ ниже.\n2. Тот же ключ на телефоне (долгое нажатие по заголовку) даёт одну доску на двух устройствах.\n3. ИИ заполняет её запросами POST /api/b/add?b=КЛЮЧ (title, note, status, progress).\n4. Вкладки-разделы: POST /api/b/section/add?b=КЛЮЧ.\n5. Данные идут через сайт, поэтому работает в любой сети.", "1. This is a personal board; its key is below.\n2. The same key on the phone (long-press the title) gives one board on both devices.\n3. An AI fills it with POST /api/b/add?b=KEY (title, note, status, progress).\n4. Tabs: POST /api/b/section/add?b=KEY.\n5. Data goes through the website, so it works on any network." } },
+            { "key_btn", new[] { "Ключ", "Key" } },
+            { "add_task", new[] { "Новая задача", "New task" } },
+            { "create_task", new[] { "Создать задачу", "Create task" } },
+            { "more", new[] { "Ещё", "More" } },
+            { "retry", new[] { "Повторить", "Retry" } },
+            { "offline_msg", new[] { "Нет связи с сервером. Показаны данные последней синхронизации.", "No connection to the server. Showing the last synced data." } },
+            { "empty_board", new[] { "ДОСКА · 0 ЗАПИСЕЙ", "BOARD · 0 ENTRIES" } },
+            { "st_todo", new[] { "ПЛАН", "PLAN" } },
+            { "st_doing", new[] { "В РАБОТЕ", "IN PROGRESS" } },
+            { "st_blocked", new[] { "БЛОК", "BLOCKED" } },
+            { "st_done", new[] { "ГОТОВО", "DONE" } },
+            { "st_dropped", new[] { "СНЯТО", "DROPPED" } },
         };
 
         public static string Lang = "ru";
@@ -853,7 +918,7 @@ namespace NexusBoard
 
     class TaskItem
     {
-        public string Id, Title, Note, Mode, Status, Section;
+        public string Id, Title, Note, Mode, Status, Section, Updated;
         public int Progress;
     }
 
@@ -879,9 +944,13 @@ namespace NexusBoard
 
     class Round : Panel
     {
-        public int Radius = 14;
+        public int Radius = 8;
         public Color Fill = Color.White;
         public Color BorderColor = Color.Gray;
+        /// <summary>Состояния v2 (спека §6): hover/pressed — тинт поверх обычной заливки
+        /// и рамка border.strong. Пустой FillHover = интерактива нет, ховеры не рисуются.</summary>
+        public Color FillHover = Color.Empty, FillPressed = Color.Empty, BorderHover = Color.Empty;
+        bool hover, pressed;
         /// <summary>Дорисовка содержимого прямо в карточке (текст, полоса прогресса) —
         /// вместо дочерних Label/Panel: на каждый контрол приходится свой HWND,
         /// и создание ~350 HWND при rebuild'е списка — основной остаточный тормоз.</summary>
@@ -893,6 +962,42 @@ namespace NexusBoard
             // BackColor=Transparent здесь был главным тормозом: GDI-симуляция прозрачности
             // перерисовывает родителя под каждым контролом. Задаётся конкретный цвет
             // подложки (th.Panel у карточек в списках, th.Card у детей карточки) в местах создания.
+        }
+
+        void ResetState()
+        {
+            hover = pressed = false;
+            Invalidate();
+        }
+
+        protected override void OnMouseEnter(EventArgs e)
+        {
+            base.OnMouseEnter(e);
+            if (!FillHover.IsEmpty) { hover = true; Invalidate(); }
+        }
+
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            base.OnMouseLeave(e);
+            if (hover || pressed) ResetState();
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            if (!FillPressed.IsEmpty && e.Button == MouseButtons.Left) { pressed = true; Invalidate(); }
+        }
+
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            base.OnMouseUp(e);
+            if (pressed) { pressed = false; Invalidate(); }
+        }
+
+        protected override void OnParentChanged(EventArgs e)
+        {
+            base.OnParentChanged(e);
+            ResetState();
         }
 
         /// <summary>
@@ -912,10 +1017,12 @@ namespace NexusBoard
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             var rect = new Rectangle(0, 0, Width - 1, Height - 1);
+            Color fill = pressed && !FillPressed.IsEmpty ? FillPressed : hover && !FillHover.IsEmpty ? FillHover : Fill;
+            Color border = hover && !BorderHover.IsEmpty ? BorderHover : BorderColor;
             using (var path = Path_(rect, Radius))
             {
-                using (var b = new SolidBrush(Fill)) g.FillPath(b, path);
-                using (var p = new Pen(BorderColor)) g.DrawPath(p, path);
+                using (var b = new SolidBrush(fill)) g.FillPath(b, path);
+                using (var p = new Pen(border)) g.DrawPath(p, path);
             }
             if (DrawHook != null) DrawHook(g);
         }
@@ -947,6 +1054,172 @@ namespace NexusBoard
             Cursor = Cursors.Hand;
             Font = FontCache.Get("Segoe UI", 9.5f, FontStyle.Regular);
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
+        }
+    }
+
+    /// <summary>Кнопка дизайн-системы v2 (спека §8.1): высота 32, радиус 6, текст
+    /// bodyStrong. Варианты: 0 primary, 1 secondary, 2 ghost.</summary>
+    class DsButton : Control
+    {
+        public int Variant;
+        public Theme th;
+        bool hover, down;
+
+        public DsButton(Theme theme)
+        {
+            th = theme;
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw | ControlStyles.SupportsTransparentBackColor, true);
+            BackColor = Color.Transparent;
+            Cursor = Cursors.Hand;
+            Height = 32;
+            Font = FontCache.Get("Segoe UI Semibold", 10.5f, FontStyle.Regular);
+        }
+
+        public void SizeToText()
+        {
+            Width = Math.Max(56, TextRenderer.MeasureText(Text, Font).Width + 24);
+        }
+
+        protected override void OnTextChanged(EventArgs e) { base.OnTextChanged(e); Invalidate(); }
+        protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); }
+        protected override void OnMouseLeave(EventArgs e) { hover = false; down = false; Invalidate(); }
+        protected override void OnMouseDown(MouseEventArgs e) { if (e.Button == MouseButtons.Left) { down = true; Invalidate(); } }
+        protected override void OnMouseUp(MouseEventArgs e) { if (down) { down = false; Invalidate(); } }
+        protected override void OnGotFocus(EventArgs e) { Invalidate(); }
+        protected override void OnLostFocus(EventArgs e) { Invalidate(); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            var t = th ?? Theme.Get("midnight");
+            Color fill = Color.Transparent, border = Color.Transparent, text;
+            if (!Enabled)
+            {
+                fill = Variant == 0 ? Color.FromArgb(102, t.AccentBase) : Color.FromArgb(102, t.Skeleton);
+                text = Variant == 0 ? Color.FromArgb(102, t.TextOnAccent) : Color.FromArgb(102, t.TextDisabled);
+                border = Variant == 1 ? Color.FromArgb(102, t.BorderDefault) : Color.Transparent;
+            }
+            else if (Variant == 0)
+            {
+                fill = down ? t.AccentPressed : hover ? t.AccentHover : t.AccentBase;
+                text = t.TextOnAccent;
+            }
+            else if (Variant == 1)
+            {
+                fill = down ? t.TintPressed : hover ? t.Raised : Color.Transparent;
+                border = hover ? t.BorderStrong : t.BorderDefault;
+                text = t.TextPrimary;
+            }
+            else
+            {
+                fill = down ? t.TintPressed : hover ? t.TintHover : Color.Transparent;
+                text = hover ? t.TextPrimary : t.TextSecondary;
+            }
+            using (var path = Round.Path_(new Rectangle(0, 0, Width - 1, Height - 1), 6))
+            {
+                if (fill.A > 0) using (var b = new SolidBrush(fill)) g.FillPath(b, path);
+                if (border.A > 0) using (var p = new Pen(border)) g.DrawPath(p, path);
+            }
+            TextRenderer.DrawText(g, Text, Font, new Rectangle(0, 0, Width, Height), text,
+                TextFormatFlags.SingleLine | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+            if (Focused)
+                using (var p = new Pen(t.AccentFocus, 2))
+                    g.DrawRectangle(p, new Rectangle(2, 2, Width - 5, Height - 5));
+        }
+    }
+
+    /// <summary>Чип v2 (спека §8.4): высота 22, радиус 4, selected-стиль —
+    /// фон accent.subtle, текст/рамка accent.base.</summary>
+    class DsChip : Control
+    {
+        public Theme th;
+
+        public DsChip(Theme theme)
+        {
+            th = theme;
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw | ControlStyles.SupportsTransparentBackColor, true);
+            BackColor = Color.Transparent;
+            Cursor = Cursors.Hand;
+            Height = 22;
+            Font = FontCache.Get("Segoe UI", 9f, FontStyle.Regular);
+        }
+
+        public void SizeToText()
+        {
+            Width = TextRenderer.MeasureText(Text, Font).Width + 16;
+        }
+
+        protected override void OnTextChanged(EventArgs e) { base.OnTextChanged(e); Invalidate(); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            var t = th ?? Theme.Get("midnight");
+            var rect = new Rectangle(0, 0, Width - 1, Height - 1);
+            using (var path = Round.Path_(rect, 4))
+            {
+                using (var b = new SolidBrush(t.AccentSubtle)) g.FillPath(b, path);
+                using (var p = new Pen(t.AccentBase)) g.DrawPath(p, path);
+            }
+            TextRenderer.DrawText(g, Text, Font, new Rectangle(0, 0, Width, Height), t.AccentBase,
+                TextFormatFlags.SingleLine | TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+        }
+    }
+
+    /// <summary>Вкладка v2 (спека §8.5): высота 32, активная — text.primary + линия
+    /// 2px accent снизу, счётчик monoValue справа, hover — тинт.</summary>
+    class TabItem : Control
+    {
+        public string Count = "";
+        public bool Active;
+        public Theme th;
+        bool hover;
+
+        public TabItem(Theme theme)
+        {
+            th = theme;
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw | ControlStyles.SupportsTransparentBackColor, true);
+            BackColor = Color.Transparent;
+            Cursor = Cursors.Hand;
+            Height = 32;
+        }
+
+        public void SizeToText()
+        {
+            var fText = FontCache.Get("Segoe UI", 10.5f, FontStyle.Regular);
+            int w = TextRenderer.MeasureText(Text, fText).Width + 24;
+            if (Count.Length > 0)
+                w += 8 + TextRenderer.MeasureText(Count, FontCache.Get("Cascadia Mono", 9f, FontStyle.Regular)).Width;
+            Width = w;
+        }
+
+        protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); }
+        protected override void OnMouseLeave(EventArgs e) { hover = false; Invalidate(); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            var t = th ?? Theme.Get("midnight");
+            var fText = FontCache.Get("Segoe UI", 10.5f, FontStyle.Regular);
+            var fCnt = FontCache.Get("Cascadia Mono", 9f, FontStyle.Regular);
+            if (hover && !Active)
+                using (var path = Round.Path_(new Rectangle(0, 0, Width - 1, Height - 1), 6))
+                    using (var b = new SolidBrush(t.TintHover)) g.FillPath(b, path);
+            int tw = TextRenderer.MeasureText(Text, fText).Width;
+            TextRenderer.DrawText(g, Text, fText, new Rectangle(12, 0, tw + 4, Height),
+                Active ? t.TextPrimary : t.TextSecondary,
+                TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+            if (Count.Length > 0)
+                TextRenderer.DrawText(g, Count, fCnt, new Rectangle(12 + tw + 8, 0, Width - 12 - tw - 8, Height),
+                    t.TextTertiary, TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter);
+            if (Active)
+                using (var b = new SolidBrush(t.AccentBase)) g.FillRectangle(b, 0, Height - 2, Width, 2);
         }
     }
 
@@ -991,7 +1264,17 @@ namespace NexusBoard
 
         Label lblTitle, lblSub;
         FlowLayoutPanel tabs, list;
-        FlatButton btnRefresh, btnMenu, btnUpdate, btnKey;
+        DsButton btnRefresh, btnMenu, btnUpdate, btnKey, btnAdd;
+        DsChip chipTheme;
+        Panel headerPanel, statusbar;
+        string sbRight = "";
+        // состояния главного экрана (спека §6): скелетон до первого синка,
+        // оффлайн-плашка поверх сохранённых данных
+        bool firstLoad = true;
+        bool offline;
+        DateTime skeletonShownAt = DateTime.MinValue;
+        System.Windows.Forms.Timer skeletonTimer;
+        List<Round> skeletonCards;
         Panel chatBar;
         TextBox chatInput;
         FlatButton chatSend;
@@ -1064,7 +1347,7 @@ namespace NexusBoard
                 if (!string.IsNullOrEmpty(boardId) && !IsBoardKey(boardId))
                 {
                     // ключ из старых настроек не hex — молча в «нет связи» не сидим
-                    lblSub.Text = L.Lang == "en" ? "board key is broken — reconnect" : "ключ доски битый — подключи заново";
+                    lblSub.Text = L.Lang == "en" ? "board key is broken, reconnect" : "ключ доски битый, подключи заново";
                     boardId = "";
                     settings.Board = "";
                     settings.Save();
@@ -1175,48 +1458,55 @@ namespace NexusBoard
         {
             SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint, true);
 
-            var header = new Panel { Dock = DockStyle.Top, Height = 108, BackColor = Color.Transparent };
-            Controls.Add(header);
+            headerPanel = new Panel { Dock = DockStyle.Top, Height = 72, BackColor = Color.Transparent };
+            Controls.Add(headerPanel);
 
             lblTitle = new Label
             {
                 Text = "Nexus Board",
                 AutoSize = true,
-                Font = FontCache.Get("Segoe UI Semibold", 24f, FontStyle.Regular),
-                Location = new Point(34, 24),
+                Font = FontCache.Get("Segoe UI Semibold", 21f, FontStyle.Regular),
+                Location = new Point(24, 18),
                 BackColor = Color.Transparent
             };
-            header.Controls.Add(lblTitle);
+            headerPanel.Controls.Add(lblTitle);
 
             lblSub = new Label
             {
                 AutoSize = true,
-                Font = FontCache.Get("Segoe UI", 9.5f, FontStyle.Regular),
-                Location = new Point(36, 68),
+                Font = FontCache.Get("Cascadia Mono", 9f, FontStyle.Regular),
+                Location = new Point(24 + TextRenderer.MeasureText("Nexus Board", FontCache.Get("Segoe UI Semibold", 21f, FontStyle.Regular)).Width + 12, 30),
                 BackColor = Color.Transparent
             };
-            header.Controls.Add(lblSub);
+            headerPanel.Controls.Add(lblSub);
 
-            btnMenu = new FlatButton { Text = "⋯", Font = FontCache.Get("Segoe UI Semibold", 15f, FontStyle.Regular), Size = new Size(46, 40) };
-            btnMenu.Click += (s, e) => ShowMenu();
-            header.Controls.Add(btnMenu);
-
-            btnRefresh = new FlatButton { Text = "⟳", Font = FontCache.Get("Segoe UI", 14f, FontStyle.Regular), Size = new Size(46, 40) };
-            btnRefresh.Click += (s, e) => RefreshActive();
-            header.Controls.Add(btnRefresh);
-
-            btnKey = new FlatButton { Text = "КЛЮЧ", Font = FontCache.Get("Segoe UI Semibold", 8.5f, FontStyle.Bold), Size = new Size(58, 40) };
-            btnKey.Click += (s, e) => ShowConnect();
-            header.Controls.Add(btnKey);
-
-            btnUpdate = new FlatButton { Text = "↓", Size = new Size(46, 40), Visible = false };
+            btnUpdate = new DsButton(th) { Variant = 1, Visible = false };
             btnUpdate.Click += Click_Update;
             tipUpdate = new ToolTip();
-            header.Controls.Add(btnUpdate);
+            headerPanel.Controls.Add(btnUpdate);
 
-            var bar = new Panel { Dock = DockStyle.Top, Height = 74, BackColor = Color.Transparent, Padding = new Padding(30, 4, 26, 4) };
+            btnMenu = new DsButton(th) { Variant = 2 };
+            btnMenu.Click += (s, e) => ShowMenu();
+            headerPanel.Controls.Add(btnMenu);
+
+            chipTheme = new DsChip(th);
+            chipTheme.Click += (s, e) => Click_Theme(s, e);
+            headerPanel.Controls.Add(chipTheme);
+
+            btnKey = new DsButton(th) { Variant = 1 };
+            btnKey.Click += (s, e) => ShowConnect();
+            headerPanel.Controls.Add(btnKey);
+
+            btnRefresh = new DsButton(th) { Variant = 2 };
+            btnRefresh.Click += (s, e) => RefreshActive();
+            headerPanel.Controls.Add(btnRefresh);
+
+            btnAdd = new DsButton(th) { Variant = 0 };
+            btnAdd.Click += (s, e) => { if (CanAddTask()) EditTask(null); };
+            headerPanel.Controls.Add(btnAdd);
+
+            var bar = new Panel { Dock = DockStyle.Top, Height = 36, BackColor = Color.Transparent, Padding = new Padding(24, 0, 24, 0) };
             Controls.Add(bar);
-            bar.BringToFront();
             tabs = new FlowLayoutPanel
             {
                 Dock = DockStyle.Fill,
@@ -1225,10 +1515,19 @@ namespace NexusBoard
                 WrapContents = false,
                 FlowDirection = FlowDirection.LeftToRight,
                 BackColor = Color.Transparent,
-                Padding = new Padding(0, 0, 0, 2)
+                Padding = new Padding(0, 0, 0, 0)
             };
             tabs.MouseWheel += (s, e) => ScrollTabs(-e.Delta);
+            tabs.Paint += (s, e) =>
+            {
+                using (var p = new Pen(th.BorderSubtle))
+                    e.Graphics.DrawLine(p, 0, tabs.Height - 1, tabs.Width, tabs.Height - 1);
+            };
             bar.Controls.Add(tabs);
+
+            statusbar = new Panel { Dock = DockStyle.Bottom, Height = 28, BackColor = Color.Transparent };
+            statusbar.Paint += StatusbarPaint;
+            Controls.Add(statusbar);
 
             chatBar = new Panel { Dock = DockStyle.Bottom, Height = 72, BackColor = Color.Transparent, Visible = false };
             Controls.Add(chatBar);
@@ -1260,13 +1559,18 @@ namespace NexusBoard
                 FlowDirection = FlowDirection.TopDown,
                 WrapContents = false,
                 AutoScroll = true,
-                Padding = new Padding(30, 6, 24, 26),
-                // Сплошной th.Panel вместо Transparent: симуляция прозрачности поверх
-                // градиента формы — второй по цене тормоз rebuild'а и скролла.
-                BackColor = th.Panel
+                Padding = new Padding(24, 8, 24, 20),
+                // сплошной canvas вместо прозрачности: симуляция — тормоз скролла
+                BackColor = th.Canvas
             };
             Controls.Add(list);
+            // докинг обрабатывается с конца коллекции: шапка должна оказаться
+            // самой внешней сверху, статус-бар — самой внешней снизу, список — Fill
             list.BringToFront();
+            chatBar.SendToBack();
+            statusbar.SendToBack();
+            bar.SendToBack();
+            headerPanel.SendToBack();
 
             BuildMenu();
 
@@ -1287,6 +1591,27 @@ namespace NexusBoard
                 }
             };
             Shown += (s, e) => LayoutHeader();
+        }
+
+        void StatusbarPaint(object s, PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.FillRectangle(new SolidBrush(th.Canvas), statusbar.ClientRectangle);
+            using (var p = new Pen(th.BorderSubtle)) g.DrawLine(p, 0, 0, statusbar.Width, 0);
+            var f = FontCache.Get("Cascadia Mono", 8.25f, FontStyle.Regular);
+            TextRenderer.DrawText(g, "NEXUS BOARD " + Program.Version, f, new Rectangle(24, 0, 300, 28),
+                th.TextTertiary, TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter);
+            TextRenderer.DrawText(g, sbRight, f, new Rectangle(statusbar.Width - 324, 0, 300, 28),
+                th.TextTertiary, TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter | TextFormatFlags.Right);
+        }
+
+        void UpdateStatusbar()
+        {
+            string sync = lastSync == DateTime.MinValue ? "-" : lastSync.ToString("HH:mm:ss");
+            if (firstLoad) sbRight = L.Lang == "en" ? "LOADING" : "ЗАГРУЗКА";
+            else if (offline) sbRight = (L.Lang == "en" ? "OFFLINE · LAST SYNC " : "ОФФЛАЙН · ПОСЛЕДНИЙ СИНК ") + sync;
+            else sbRight = (L.Lang == "en" ? "SERVER · SYNC " : "СЕРВЕР · СИНК ") + sync;
+            if (statusbar != null) statusbar.Invalidate();
         }
 
         static void Trace(string s)
@@ -1398,6 +1723,56 @@ namespace NexusBoard
             }
             try
             {
+                // карточки всех статусов + состояния экрана (скелетон/пустая/оффлайн) по темам
+                var sample = new List<TaskItem>();
+                string[] sts = { "doing", "todo", "blocked", "done", "dropped" };
+                for (int i = 0; i < sts.Length; i++)
+                    sample.Add(new TaskItem
+                    {
+                        Id = "sc" + i,
+                        Title = "Задача самопроверки " + i,
+                        Note = i % 2 == 0 ? "заметка со скриншота" : "",
+                        Status = sts[i],
+                        Updated = DateTime.Now.ToString("yyyy-MM-dd'T'HH:mm:ss")
+                    });
+                tasks = sample;
+                sections = new List<SectionItem> { new SectionItem { Id = "sc_s1", Name = "Раздел" } };
+                foreach (var th4 in Theme.All)
+                {
+                    th = th4;
+                    ApplyTheme();
+                    Render();
+                    offline = true;
+                    Render();
+                    offline = false;
+                }
+                tasks = new List<TaskItem>();
+                sections = new List<SectionItem>();
+                foreach (var th5 in Theme.All)
+                {
+                    th = th5;
+                    ApplyTheme();
+                    Render();
+                }
+                firstLoad = true;
+                foreach (var th6 in Theme.All)
+                {
+                    th = th6;
+                    ApplyTheme();
+                    Render();
+                }
+                firstLoad = false;
+                StopSkeleton();
+                th = Theme.Get(settings.Theme);
+                ApplyTheme();
+                Trace("task cards + states ok");
+            }
+            catch (Exception ex)
+            {
+                Trace("task states FAIL " + ex.Message);
+            }
+            try
+            {
                 System.IO.File.WriteAllText(
                     System.IO.Path.Combine(System.IO.Path.GetTempPath(), "nexusboard-selftest.txt"),
                     "SELFTEST OK themes=" + Theme.All.Length + " lang=" + L.Lang);
@@ -1414,8 +1789,8 @@ namespace NexusBoard
             }
             menu = new ContextMenuStrip { Font = FontCache.Get("Segoe UI", 9.5f, FontStyle.Regular), ShowImageMargin = false };
             menu.Opening += (s, e) => StyleMenu();
-            menu.Items.Add(new ToolStripMenuItem("＋ " + (L.Lang == "en" ? "New task" : "Новая задача"), null, (s, e) => EditTask(null)));
-            menu.Items.Add(new ToolStripMenuItem("＋ " + (L.Lang == "en" ? "New section" : "Новый раздел"), null, (s, e) => NewSection()));
+            menu.Items.Add(new ToolStripMenuItem(L.Lang == "en" ? "New task" : "Новая задача", null, (s, e) => EditTask(null)));
+            menu.Items.Add(new ToolStripMenuItem(L.Lang == "en" ? "New section" : "Новый раздел", null, (s, e) => NewSection()));
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(new ToolStripMenuItem(L.T("refresh"), null, (s, e) => LoadBoard()));
             menu.Items.Add(new ToolStripMenuItem(L.T("theme"), null, Click_Theme));
@@ -1480,68 +1855,85 @@ namespace NexusBoard
                 chatInput.Width = w;
                 chatSend.Left = 30 + w + 12;
             }
-            btnKey.Text = L.Lang == "en" ? "KEY" : "КЛЮЧ";
-            int right = ClientSize.Width - 30;
-            btnRefresh.Location = new Point(right - btnRefresh.Width, 26);
-            btnMenu.Location = new Point(btnRefresh.Left - btnMenu.Width - 8, 26);
-            btnUpdate.Location = new Point(btnMenu.Left - btnUpdate.Width - 8, 26);
-            btnKey.Location = new Point(btnUpdate.Left - btnKey.Width - 8, 26);
+            if (headerPanel == null) return;
+            btnKey.Text = L.T("key_btn");
+            btnKey.SizeToText();
+            btnAdd.Text = L.T("add_task");
+            btnAdd.SizeToText();
+            btnRefresh.Text = L.T("refresh");
+            btnRefresh.SizeToText();
+            btnMenu.Text = L.T("more");
+            btnMenu.SizeToText();
+            if (chipTheme != null)
+            {
+                chipTheme.Text = ThemeChipText();
+                chipTheme.SizeToText();
+            }
+            int right = headerPanel.ClientSize.Width - 24;
+            int y = 20;
+            btnAdd.Location = new Point(right - btnAdd.Width, y); right -= btnAdd.Width + 8;
+            btnRefresh.Location = new Point(right - btnRefresh.Width, y); right -= btnRefresh.Width + 8;
+            btnKey.Location = new Point(right - btnKey.Width, y); right -= btnKey.Width + 8;
+            if (chipTheme != null)
+            {
+                chipTheme.Location = new Point(right - chipTheme.Width, y + 5); right -= chipTheme.Width + 8;
+            }
+            btnMenu.Location = new Point(right - btnMenu.Width, y);
+            btnUpdate.Location = new Point(Math.Max(24, btnMenu.Left - btnUpdate.Width - 8), y);
+        }
+
+        string ThemeChipText()
+        {
+            string[] ru = { "НОЧЬ", "СВЕТЛАЯ", "ГРАФИТ" };
+            string[] en = { "MIDNIGHT", "FROST", "GRAPHITE" };
+            for (int i = 0; i < Theme.All.Length; i++)
+                if (Theme.All[i].Name == th.Name)
+                    return (L.Lang == "en" ? "THEME · " : "ТЕМА · ") + (L.Lang == "en" ? en[i] : ru[i]);
+            return th.Name.ToUpperInvariant();
+        }
+
+        void StyleDs(DsButton b)
+        {
+            b.th = th;
+            b.Invalidate();
+        }
+
+        void StyleButton(FlatButton b)
+        {
+            b.BackColor = th.Surface;
+            b.ForeColor = th.TextPrimary;
+            b.FlatAppearance.MouseOverBackColor = th.Raised;
         }
 
         protected override void OnPaint(PaintEventArgs e)
         {
-            var g = e.Graphics;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            using (var b = new LinearGradientBrush(new Rectangle(0, 0, Math.Max(1, Width), Math.Max(1, Height)), th.Back, th.Back2, 65f))
-                g.FillRectangle(b, ClientRectangle);
-
-            using (var path = new GraphicsPath())
-            {
-                int size = Math.Max(Math.Max(Width, Height), 900);
-                var glow = new Rectangle(-size / 3, -size / 2, size, size);
-                path.AddEllipse(glow);
-                // PathGradientBrush на пустом пути GDI+ валит OutOfMemoryException —
-                // именно из-за этого окно падало с «Недостаточно памяти»
-                try
-                {
-                    using (var blend = new PathGradientBrush(path))
-                    {
-                        blend.CenterColor = Color.FromArgb(48, th.Accent);
-                        blend.SurroundColors = new[] { Color.FromArgb(0, th.Accent) };
-                        g.FillEllipse(blend, glow);
-                    }
-                }
-                catch (OutOfMemoryException)
-                {
-                    using (var soft = new SolidBrush(Color.FromArgb(22, th.Accent)))
-                        g.FillEllipse(soft, glow);
-                }
-            }
-
-            using (var brush = new SolidBrush(Color.FromArgb(26, th.Accent)))
-                g.FillEllipse(brush, Width - 420, Height - 380, 520, 420);
+            // v2: ровный canvas, без градиента и цветных «свечений»
+            using (var b = new SolidBrush(th.Canvas))
+                e.Graphics.FillRectangle(b, ClientRectangle);
         }
 
         void ApplyTheme()
         {
-            BackColor = th.Back;
+            BackColor = th.Canvas;
             Invalidate();
             foreach (Control c in Controls) PaintCtl(c);
-            lblTitle.ForeColor = th.Text;
-            lblSub.ForeColor = th.Dim;
-            StyleButton(btnMenu);
-            StyleButton(btnRefresh);
-            StyleButton(btnUpdate);
-            StyleButton(btnKey);
+            lblTitle.ForeColor = th.TextPrimary;
+            lblSub.ForeColor = th.TextTertiary;
+            StyleDs(btnMenu);
+            StyleDs(btnRefresh);
+            StyleDs(btnUpdate);
+            StyleDs(btnKey);
+            StyleDs(btnAdd);
+            if (chipTheme != null) { chipTheme.th = th; chipTheme.Invalidate(); }
             if (chatBar != null)
             {
                 chatBar.BackColor = Color.Transparent;
-                chatInput.BackColor = th.Card;
-                chatInput.ForeColor = th.Text;
-                chatSend.BackColor = th.Accent;
-                chatSend.ForeColor = th.AccentText;
+                chatInput.BackColor = th.Canvas;
+                chatInput.ForeColor = th.TextPrimary;
+                chatSend.BackColor = th.AccentBase;
+                chatSend.ForeColor = th.TextOnAccent;
             }
-            btnKey.ForeColor = th.Accent;
+            if (statusbar != null) statusbar.Invalidate();
             BuildMenu();
             Render();
             LayoutHeader();
@@ -1549,19 +1941,12 @@ namespace NexusBoard
 
         void PaintCtl(Control c)
         {
-            if (c is Round || c is FlatButton || c is Bar) return;
+            if (c is Round || c is FlatButton || c is DsButton || c is DsChip || c is TabItem || c is Bar) return;
             if (c is Label) c.ForeColor = th.Text;
-            if (c is BufFlow) { c.BackColor = th.Panel; return; } // список — сплошная подложка, не прозрачность
+            if (c is BufFlow) { c.BackColor = th.Canvas; return; } // список — сплошная подложка, не прозрачность
             if (c is Panel || c is FlowLayoutPanel) c.BackColor = Color.Transparent;
-            if (c is ContextMenuStrip) { c.BackColor = th.Panel; c.ForeColor = th.Text; }
+            if (c is ContextMenuStrip) { c.BackColor = th.Overlay; c.ForeColor = th.Text; }
             foreach (Control k in c.Controls) PaintCtl(k);
-        }
-
-        void StyleButton(FlatButton b)
-        {
-            b.BackColor = th.Card;
-            b.ForeColor = th.Text;
-            b.FlatAppearance.MouseOverBackColor = th.Chip;
         }
 
         /// <summary>Clear() не освобождает детей — за сутки копились тысячи контролов и шрифтов.</summary>
@@ -1602,9 +1987,10 @@ namespace NexusBoard
             if (!chatView)
             {
                 lblSub.Text = lastSync == DateTime.MinValue
-                    ? L.T("loading")
-                    : (L.Lang == "en" ? "updated " : "обновлено ") + lastSync.ToString("HH:mm");
+                    ? (L.Lang == "en" ? "updated -" : "обновлено -")
+                    : (L.Lang == "en" ? "updated " : "обновлено ") + lastSync.ToString("HH:mm:ss");
             }
+            UpdateStatusbar();
             // Полный Invalidate() формы здесь был причиной «10 Гц»: каждый тик опроса
             // перерисовывал всё окно, включая статичный градиент. Дети инвалидируются сами.
             if (sw != null) FpsLog("render[" + view + "] " + sw.ElapsedMilliseconds + "ms controls=" + (list != null ? list.Controls.Count : 0)
@@ -1613,29 +1999,42 @@ namespace NexusBoard
 
         void RenderTabs()
         {
-            var sb = new System.Text.StringBuilder("tabs|")
+            var sb = new System.Text.StringBuilder("tabs2|")
                 .Append(activeSection).Append('|').Append(trainView).Append(chatView).Append(viewsView)
-                .Append('|').Append(HasNexusKey()).Append('|').Append(th.Name).Append('|').Append(L.Lang);
+                .Append('|').Append(HasNexusKey()).Append('|').Append(th.Name).Append('|').Append(L.Lang)
+                .Append('|').Append(tasks.Count).Append('|').Append(sections.Count).Append('|').Append(chatMsgs.Count);
             foreach (var s in sections) sb.Append(s.Id).Append(':').Append(s.Name).Append(';');
             string sig = sb.ToString();
             if (sig == tabsSig) return;
             tabsSig = sig;
             ClearControls(tabs);
-            tabs.Controls.Add(TabChip(L.T("tab_board"), "__board", !trainView && !chatView && !viewsView));
-            tabs.Controls.Add(TabChip(L.T("tab_views"), "__views", viewsView));
-            if (HasNexusKey()) tabs.Controls.Add(TabChip(L.T("tab_train"), "__train", trainView));
-            tabs.Controls.Add(TabChip(L.T("tab_chat"), "__chat", chatView));
+            bool boardActive = !trainView && !chatView && !viewsView;
+            tabs.Controls.Add(TabChip(L.T("tab_board"), "__board", boardActive, ActiveCount().ToString()));
+            tabs.Controls.Add(TabChip(L.T("tab_views"), "__views", viewsView,
+                sections.Count > 0 ? sections.Count.ToString() : ""));
+            if (HasNexusKey()) tabs.Controls.Add(TabChip(L.T("tab_train"), "__train", trainView, ""));
+            tabs.Controls.Add(TabChip(L.T("tab_chat"), "__chat", chatView,
+                chatMsgs.Count > 0 ? chatMsgs.Count.ToString() : ""));
             if (trainView || chatView || viewsView) return;
-            tabs.Controls.Add(TabChip(L.T("all"), "", activeSection == ""));
+            // «Все» — сброс фильтра по разделу; выделение несёт вкладка «Доска»
+            // или сам раздел (как в макете: линия только у «Доска»)
+            tabs.Controls.Add(TabChip(L.T("all"), "", false, tasks.Count.ToString()));
             foreach (var s in sections) tabs.Controls.Add(SectionChip(s));
+        }
+
+        int ActiveCount()
+        {
+            int n = 0;
+            foreach (var t in tasks)
+                if (t.Status == "todo" || t.Status == "doing" || t.Status == "blocked") n++;
+            return n;
         }
 
         /// <summary>Вкладка раздела с контекстным меню «переименовать / удалить».</summary>
         Control SectionChip(SectionItem sec)
         {
-            var chip = TabChip(sec.Name, sec.Id, activeSection == sec.Id);
+            var chip = TabChip(sec.Name, sec.Id, activeSection == sec.Id, "");
             chip.Tag = sec;
-            foreach (Control c in chip.Controls) c.Tag = sec;
             if (sectionMenu == null) InitSectionMenu();
             if (sectionMenu != null)
             {
@@ -1645,7 +2044,6 @@ namespace NexusBoard
                     sectionMenu.Items[1].Text = L.T("delete");
                 }
                 chip.ContextMenuStrip = sectionMenu;
-                foreach (Control c in chip.Controls) c.ContextMenuStrip = sectionMenu;
             }
             return chip;
         }
@@ -1728,7 +2126,7 @@ namespace NexusBoard
                 {
                     if (code == 404)
                         MessageBox.Show(this,
-                            L.Lang == "en" ? "Server does not support section delete — update the server." : "Сервер не поддерживает удаление раздела — обнови сервер.",
+                            L.Lang == "en" ? "Server does not support section delete, update the server." : "Сервер не поддерживает удаление раздела, обнови сервер.",
                             "Nexus Board");
                     if (activeSection == sec.Id) activeSection = "";
                     LoadBoard();
@@ -1736,28 +2134,11 @@ namespace NexusBoard
             });
         }
 
-        Control TabChip(string text, string id, bool active)
+        Control TabChip(string text, string id, bool active, string count = "")
         {
-            int w = Math.Max(74, TextRenderer.MeasureText(text, FontCache.Get("Segoe UI", 9.5f, FontStyle.Bold)).Width + 40);
-            var chip = new Round
-            {
-                Radius = 13,
-                Fill = active ? th.Accent : Color.FromArgb(Math.Min(255, th.Card.A + 12), th.Card),
-                BackColor = th.Panel,
-                BorderColor = active ? th.Accent : th.Line,
-                Size = new Size(w, 40),
-                Margin = new Padding(0, 0, 9, 0),
-                Cursor = Cursors.Hand
-            };
-            var lb = new Label
-            {
-                Text = text,
-                Dock = DockStyle.Fill,
-                TextAlign = ContentAlignment.MiddleCenter,
-                ForeColor = active ? th.AccentText : th.Text,
-                BackColor = Color.Transparent,
-                Font = FontCache.Get("Segoe UI", 9.5f, active ? FontStyle.Bold : FontStyle.Regular)
-            };
+            var tab = new TabItem(th) { Text = text, Active = active, Count = count ?? "" };
+            tab.SizeToText();
+            tab.Margin = new Padding(0, 4, 4, 0);
             EventHandler pick = (s, e) =>
             {
                 if (id == "__views") { viewsView = true; trainView = false; chatView = false; Render(); LoadViews(); return; }
@@ -1767,13 +2148,8 @@ namespace NexusBoard
                 activeSection = id;
                 Render();
             };
-            lb.Click += pick;
-            chip.Click += pick;
-            chip.MouseEnter += (s, e) => { if (!active) chip.BorderColor = th.Accent; };
-            chip.MouseLeave += (s, e) => { if (!active) chip.BorderColor = th.Line; };
-            chip.Controls.Add(lb);
-            chip.OpaqueChildren();
-            return chip;
+            tab.Click += pick;
+            return tab;
         }
 
 
@@ -1816,12 +2192,19 @@ namespace NexusBoard
                         feed = parsedFeed;
                         blocksVersion = ver;
                         lastSync = DateTime.Now;
+                        offline = false;
+                        firstLoad = false;
                         Render();
                     });
                 }
                 catch
                 {
-                    Ui(() => lblSub.Text = L.T("offline"));
+                    Ui(() =>
+                    {
+                        offline = true;
+                        firstLoad = false;
+                        Render();
+                    });
                 }
                 finally { Interlocked.Exchange(ref boardBusy, 0); }
             });
@@ -1871,7 +2254,7 @@ namespace NexusBoard
 
             var card = new Round
             {
-                Radius = 16,
+                Radius = 8,
                 Fill = th.Card,
                 BackColor = th.Panel,
                 BorderColor = th.Line,
@@ -2048,8 +2431,8 @@ namespace NexusBoard
                     ReadOnly = true,
                     ScrollBars = ScrollBars.Vertical,
                     BorderStyle = BorderStyle.None,
-                    BackColor = th.Name == "frost" ? Color.FromArgb(244, 246, 251) : Color.FromArgb(14, 11, 23),
-                    ForeColor = th.Dim,
+                    BackColor = th.Canvas,
+                    ForeColor = th.TextSecondary,
                     Font = FontCache.Get("Consolas", 9f, FontStyle.Regular),
                     Location = new Point(24, 46),
                     Size = new Size(width - 52, h - 66),
@@ -2114,7 +2497,7 @@ namespace NexusBoard
                 card.Controls.Add(open);
                 card.Controls.Add(new Label
                 {
-                    Text = L.Lang == "en" ? "code from the PC — the phone pulls changes" : "код с ПК, телефон подтягивает изменения",
+                    Text = L.Lang == "en" ? "code from the PC, the phone pulls changes" : "код с ПК, телефон подтягивает изменения",
                     AutoSize = false,
                     Width = width - 52,
                     Height = 20,
@@ -2254,7 +2637,7 @@ namespace NexusBoard
             {
                 var empty = new Round
                 {
-                    Radius = 18,
+                    Radius = 8,
                     Fill = th.Card,
                     BackColor = th.Panel,
                     BorderColor = th.Line,
@@ -2276,8 +2659,8 @@ namespace NexusBoard
                 empty.Controls.Add(new Label
                 {
                     Text = L.Lang == "en"
-                        ? "Ask in chat: \"add a section\" — it appears here on its own, on the PC and the phone."
-                        : "Напиши в чате: «сделай раздел» — он появится здесь сам, и на ПК, и на телефоне.",
+                        ? "Ask in chat: \"add a section\" and it appears here on its own, on the PC and the phone."
+                        : "Напиши в чате «сделай раздел», и он появится здесь сам, и на ПК, и на телефоне.",
                     AutoSize = false,
                     Width = empty.Width - 60,
                     Height = 52,
@@ -2311,7 +2694,7 @@ namespace NexusBoard
 
         void RenderTasks()
         {
-            listCardWidth = Math.Max(420, list.ClientSize.Width - 58);
+            listCardWidth = Math.Max(420, list.ClientSize.Width - 48);
             var shown = tasks.Where(t => activeSection == "" || t.Section == activeSection).ToList();
             shown.Sort((a, b) =>
             {
@@ -2319,61 +2702,39 @@ namespace NexusBoard
                 if (ra != rb) return ra.CompareTo(rb);
                 return b.Progress.CompareTo(a.Progress);
             });
-            var sb = new System.Text.StringBuilder("tasks|")
+            bool skeleton = firstLoad && tasks.Count == 0;
+            string sectionLabel = activeSection == ""
+                ? (L.Lang == "en" ? "BOARD" : "ДОСКА")
+                : SectionName(activeSection).ToUpperInvariant();
+            var sb = new System.Text.StringBuilder("tasks2|")
                 .Append(activeSection).Append('|').Append(listCardWidth).Append('|')
-                .Append(th.Name).Append('|').Append(L.Lang).Append('|').Append(shown.Count);
+                .Append(th.Name).Append('|').Append(L.Lang).Append('|')
+                .Append(skeleton).Append('|').Append(offline).Append('|').Append(shown.Count).Append('|').Append(sectionLabel);
             foreach (var t in shown)
                 sb.Append('|').Append(t.Id).Append('\x1').Append(t.Title).Append('\x1').Append(t.Note)
-                    .Append('\x1').Append(t.Status).Append('\x1').Append(t.Progress);
+                    .Append('\x1').Append(t.Status).Append('\x1').Append(t.Progress).Append('\x1').Append(t.Updated);
             string sig = sb.ToString();
             if (sig == listSig) return;
             listSig = sig;
             list.SuspendLayout();
-            var swC = FpsTest ? System.Diagnostics.Stopwatch.StartNew() : null;
+            var swA = FpsTest ? System.Diagnostics.Stopwatch.StartNew() : null;
             ListRedraw(false);
             ClearControls(list);
-            if (swC != null) FpsLog("clear " + swC.ElapsedMilliseconds + "ms");
-            var swA = FpsTest ? System.Diagnostics.Stopwatch.StartNew() : null;
+
+            if (skeleton)
+            {
+                RenderSkeleton();
+                return;
+            }
+            StopSkeleton();
+
+            int activeN = shown.Count(t => t.Status == "todo" || t.Status == "doing" || t.Status == "blocked");
+            list.Controls.Add(SectionHead(sectionLabel, shown.Count, activeN));
+            if (offline) list.Controls.Add(OfflineBanner());
 
             if (shown.Count == 0)
             {
-                var empty = new Round
-                {
-                    Radius = 18,
-                    Fill = th.Card,
-                    BackColor = th.Panel,
-                    BorderColor = th.Line,
-                    Width = Math.Min(listCardWidth, Math.Max(380, list.ClientSize.Width - 60)),
-                    Height = 140,
-                    Margin = new Padding(0, 0, 0, 12)
-                };
-                var mark = new Label
-                {
-                    Text = "◇",
-                    Font = FontCache.Get("Segoe UI", 30f, FontStyle.Regular),
-                    ForeColor = th.Accent,
-                    BackColor = Color.Transparent,
-                    AutoSize = false,
-                    Width = 60,
-                    Height = 60,
-                    TextAlign = ContentAlignment.MiddleCenter,
-                    Location = new Point(26, 38)
-                };
-                empty.Controls.Add(mark);
-                var txt = new Label
-                {
-                    Text = L.T("empty"),
-                    ForeColor = th.Dim,
-                    BackColor = Color.Transparent,
-                    AutoSize = false,
-                    Width = empty.Width - 130,
-                    Height = 52,
-                    Location = new Point(96, 42),
-                    Font = FontCache.Get("Segoe UI", 10f, FontStyle.Regular)
-                };
-                empty.Controls.Add(txt);
-                empty.OpaqueChildren();
-                list.Controls.Add(empty);
+                list.Controls.Add(EmptyBoardCard());
             }
             else
             {
@@ -2387,6 +2748,181 @@ namespace NexusBoard
             if (swA != null) FpsLog("adds " + swA.ElapsedMilliseconds + "ms");
         }
 
+        string SectionName(string id)
+        {
+            foreach (var s in sections)
+                if (s.Id == id) return s.Name;
+            return id;
+        }
+
+        Control SectionHead(string label, int total, int active)
+        {
+            string counter = (L.Lang == "en" ? "entries " : "записей ") + total
+                + " · " + (L.Lang == "en" ? "active " : "активных ") + active;
+            var head = new Panel
+            {
+                Width = listCardWidth,
+                Height = 24,
+                Margin = new Padding(0, 0, 0, 8),
+                BackColor = th.Canvas
+            };
+            var fL = FontCache.Get("Cascadia Mono", 8.25f, FontStyle.Regular);
+            var fC = FontCache.Get("Cascadia Mono", 9f, FontStyle.Regular);
+            head.Paint += (s, e) =>
+            {
+                TextRenderer.DrawText(e.Graphics, label, fL, new Rectangle(0, 0, head.Width - 220, 24),
+                    th.TextTertiary, TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter);
+                TextRenderer.DrawText(e.Graphics, counter, fC, new Rectangle(head.Width - 320, 0, 320, 24),
+                    th.TextTertiary, TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter | TextFormatFlags.Right);
+            };
+            return head;
+        }
+
+        void RenderSkeleton()
+        {
+            skeletonCards = new List<Round>();
+            int[] first = { 180, 150, 200 };
+            for (int i = 0; i < 3; i++)
+            {
+                var card = new Round
+                {
+                    Radius = 8,
+                    Fill = th.Surface,
+                    BackColor = th.Canvas,
+                    BorderColor = th.BorderSubtle,
+                    Width = listCardWidth,
+                    Height = 96,
+                    Margin = new Padding(0, 0, 0, 8)
+                };
+                int fr = first[i];
+                card.DrawHook = g =>
+                {
+                    long ms = (long)(DateTime.UtcNow - skeletonShownAt).TotalMilliseconds;
+                    double phase = (ms % 1200) / 1200.0;
+                    double a = 0.75 - 0.25 * Math.Cos(phase * 2 * Math.PI); // 0.5..1, период 1.2 с
+                    int alpha = Math.Max(128, Math.Min(255, (int)(255 * a)));
+                    var c = Color.FromArgb(alpha, th.Skeleton);
+                    int w = card.Width - 24;
+                    int y = 12;
+                    int[] rows = { fr, w, w * 80 / 100, w * 45 / 100 };
+                    foreach (int rw in rows)
+                    {
+                        var st = g.Save();
+                        g.TranslateTransform(12, y);
+                        g.SmoothingMode = SmoothingMode.AntiAlias;
+                        using (var path = Round.Path_(new Rectangle(0, 0, Math.Max(8, rw), 12), 4))
+                        using (var b = new SolidBrush(c))
+                            g.FillPath(b, path);
+                        g.Restore(st);
+                        y += 20;
+                    }
+                };
+                skeletonCards.Add(card);
+                list.Controls.Add(card);
+            }
+            list.ResumeLayout();
+            ListRedraw(true);
+            skeletonShownAt = DateTime.UtcNow;
+            if (skeletonTimer == null)
+            {
+                skeletonTimer = new System.Windows.Forms.Timer { Interval = 100 };
+                skeletonTimer.Tick += (s, e) =>
+                {
+                    if (skeletonCards == null) { skeletonTimer.Stop(); return; }
+                    foreach (var c in skeletonCards)
+                        if (!c.IsDisposed) c.Invalidate();
+                };
+            }
+            skeletonTimer.Start();
+        }
+
+        void StopSkeleton()
+        {
+            if (skeletonTimer != null) skeletonTimer.Stop();
+            skeletonCards = null;
+        }
+
+        /// <summary>Первые данные после скелетона: держим его минимум 300 мс (спека §6.1),
+        /// чтобы не мигать на быстром ответе.</summary>
+        void DataReady()
+        {
+            firstLoad = false;
+            if (skeletonShownAt != DateTime.MinValue && skeletonCards != null)
+            {
+                double left = 300 - (DateTime.UtcNow - skeletonShownAt).TotalMilliseconds;
+                if (left > 0)
+                {
+                    var t = new System.Windows.Forms.Timer { Interval = (int)Math.Ceiling(left) };
+                    t.Tick += (s, e) => { t.Stop(); t.Dispose(); Render(); };
+                    t.Start();
+                    return;
+                }
+            }
+            Render();
+        }
+
+        Control OfflineBanner()
+        {
+            var banner = new Round
+            {
+                Radius = 6,
+                Fill = th.DangerSubtle,
+                BackColor = th.Canvas,
+                BorderColor = th.DangerSubtle,
+                Width = listCardWidth,
+                Height = 46,
+                Margin = new Padding(0, 0, 0, 12)
+            };
+            var retry = new DsButton(th) { Text = L.T("retry"), Variant = 1 };
+            retry.SizeToText();
+            retry.Location = new Point(banner.Width - retry.Width - 16, 7);
+            retry.Click += (s, e) => RefreshActive();
+            banner.Controls.Add(retry);
+            banner.DrawHook = g =>
+            {
+                TextRenderer.DrawText(g, L.T("offline_msg"), FontCache.Get("Segoe UI", 10.5f, FontStyle.Regular),
+                    new Rectangle(16, 0, banner.Width - retry.Width - 160, 46), th.Danger,
+                    TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+                TextRenderer.DrawText(g, "ERR_OFFLINE", FontCache.Get("Cascadia Mono", 9f, FontStyle.Regular),
+                    new Rectangle(banner.Width - retry.Width - 24 - 110, 0, 110, 46), th.Danger,
+                    TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter | TextFormatFlags.Right);
+            };
+            return banner;
+        }
+
+        Control EmptyBoardCard()
+        {
+            var card = new Round
+            {
+                Radius = 8,
+                Fill = th.Surface,
+                BackColor = th.Canvas,
+                BorderColor = th.BorderSubtle,
+                Width = listCardWidth,
+                Height = 132,
+                Margin = new Padding(0, 0, 0, 12)
+            };
+            var label = new Label
+            {
+                Text = L.T("empty_board"),
+                AutoSize = false,
+                Width = card.Width - 24,
+                Height = 16,
+                Location = new Point(12, 32),
+                TextAlign = ContentAlignment.MiddleCenter,
+                ForeColor = th.TextTertiary,
+                BackColor = th.Surface,
+                Font = FontCache.Get("Cascadia Mono", 8.25f, FontStyle.Regular)
+            };
+            var btn = new DsButton(th) { Text = L.T("create_task"), Variant = 1 };
+            btn.SizeToText();
+            btn.Location = new Point((card.Width - btn.Width) / 2, 64);
+            btn.Click += (s, e) => EditTask(null);
+            card.Controls.Add(label);
+            card.Controls.Add(btn);
+            return card;
+        }
+
         static int Rank(string status)
         {
             switch (status)
@@ -2395,72 +2931,124 @@ namespace NexusBoard
                 case "todo": return 1;
                 case "blocked": return 2;
                 case "done": return 3;
+                case "dropped": return 4;
                 default: return 1;
             }
         }
 
         Color StatusColor(string status)
         {
-            if (status == "blocked") return Color.FromArgb(224, 158, 62);
-            if (status == "done") return th.Name == "frost" ? Color.FromArgb(22, 163, 74) : Color.FromArgb(84, 214, 168);
-            if (status == "doing") return th.Accent;
-            return th.Dim;
+            // семантика статусов из r2-D02-06: doing=accent, todo=tertiary,
+            // blocked=danger, done=success, dropped=disabled
+            if (status == "doing") return th.AccentBase;
+            if (status == "blocked") return th.Danger;
+            if (status == "done") return th.Success;
+            if (status == "dropped") return th.TextDisabled;
+            return th.TextTertiary;
+        }
+
+        Color StatusFill(string status)
+        {
+            if (status == "doing") return th.AccentBase;
+            if (status == "blocked") return th.Danger;
+            if (status == "done") return th.Success;
+            return th.BorderStrong;
+        }
+
+        string StatusLabel(string status)
+        {
+            switch (status)
+            {
+                case "doing": return L.T("st_doing");
+                case "blocked": return L.T("st_blocked");
+                case "done": return L.T("st_done");
+                case "dropped": return L.T("st_dropped");
+                default: return L.T("st_todo");
+            }
+        }
+
+        static string TimeLabel(string iso)
+        {
+            if (string.IsNullOrEmpty(iso)) return "";
+            DateTime dt;
+            if (!DateTime.TryParse(iso, CultureInfo.InvariantCulture, DateTimeStyles.None, out dt)) return "";
+            return dt.Date == DateTime.Today
+                ? dt.ToString("HH:mm", CultureInfo.InvariantCulture)
+                : dt.ToString("dd.MM", CultureInfo.InvariantCulture);
         }
 
         Control TaskCard(TaskItem t)
         {
-            int h = string.IsNullOrEmpty(t.Note) ? 88 : 118;
+            bool hasNote = !string.IsNullOrEmpty(t.Note);
+            int h = hasNote ? 92 : 72;
             var card = new Round
             {
-                Radius = 16,
-                Fill = th.Card,
-                BackColor = th.Panel,
-                BorderColor = th.Line,
+                Radius = 8,
+                Fill = th.Surface,
+                BackColor = th.Canvas,
+                BorderColor = th.BorderSubtle,
+                FillHover = th.TintHover,
+                FillPressed = th.TintPressed,
+                BorderHover = th.BorderStrong,
                 Width = listCardWidth,
                 Height = h,
-                Margin = new Padding(0, 0, 0, 12),
+                Margin = new Padding(0, 0, 0, 8),
                 Cursor = Cursors.Hand
             };
             // Всё содержимое рисуется в самой карточке: у Label/Panel на каждый — свой HWND,
             // и создание ~300 HWND на 53 карточки стоило дороже самой отрисовки.
-            Color accent = StatusColor(t.Status);
-            Color cText = th.Text, cDim = th.Dim, cTrack = th.Line;
-            string title = t.Title, note = t.Note, state = L.T(t.Status).ToUpper(), pct = t.Progress + "%";
+            Color sc = StatusColor(t.Status);
+            Color fc = StatusFill(t.Status);
+            string title = t.Title, note = t.Note, state = StatusLabel(t.Status).ToUpperInvariant(), pct = t.Progress + "%";
+            string time = TimeLabel(t.Updated);
             int prog = Math.Max(0, Math.Min(100, t.Progress));
             int w = card.Width;
-            var fTitle = FontCache.Get("Segoe UI Semibold", 12.5f, FontStyle.Regular);
-            var fState = FontCache.Get("Segoe UI", 8.5f, FontStyle.Bold);
-            var fNote = FontCache.Get("Segoe UI", 9.5f, FontStyle.Regular);
-            var fPct = FontCache.Get("Segoe UI Semibold", 9.5f, FontStyle.Regular);
+            var fTitle = FontCache.Get("Segoe UI Semibold", 12f, FontStyle.Regular);
+            var fState = FontCache.Get("Cascadia Mono", 8.25f, FontStyle.Regular);
+            var fNote = FontCache.Get("Segoe UI", 9f, FontStyle.Regular);
+            var fMono = FontCache.Get("Cascadia Mono", 9f, FontStyle.Regular);
             card.DrawHook = g =>
             {
                 g.SmoothingMode = SmoothingMode.AntiAlias;
-                using (var b = new SolidBrush(accent)) g.FillRectangle(b, 0, 18, 4, h - 36);
-                TextRenderer.DrawText(g, title, fTitle, new Rectangle(24, 18, w - 200, 26), cText,
+                // статус-полоса слева 3px во всю высоту, скруглена как карточка
+                using (var path = Round.Path_(new Rectangle(0, 0, 3, h - 1), 2))
+                using (var b = new SolidBrush(sc))
+                    g.FillPath(b, path);
+                using (var b = new SolidBrush(sc)) g.FillEllipse(b, 15, 21, 6, 6);
+                int statusW = Math.Min(140, TextRenderer.MeasureText(state, fState).Width + 8);
+                TextRenderer.DrawText(g, title, fTitle,
+                    new Rectangle(29, 12, w - 29 - 76 - 16 - statusW - 8, 24), th.TextPrimary,
                     TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-                TextRenderer.DrawText(g, state, fState, new Rectangle(w - 140, 20, 120, 22), accent,
+                TextRenderer.DrawText(g, state, fState,
+                    new Rectangle(w - 76 - 16 - statusW, 12, statusW, 24), sc,
                     TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter | TextFormatFlags.Right | TextFormatFlags.EndEllipsis);
-                if (!string.IsNullOrEmpty(note))
-                    TextRenderer.DrawText(g, note, fNote, new Rectangle(24, 48, w - 70, 20), cDim,
+                if (time.Length > 0)
+                    TextRenderer.DrawText(g, time, fMono, new Rectangle(w - 76 - 12, 12, 76, 24), th.TextTertiary,
+                        TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter | TextFormatFlags.Right);
+                if (hasNote)
+                    TextRenderer.DrawText(g, note, fNote, new Rectangle(29, 40, w - 29 - 60, 16), th.TextSecondary,
                         TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-                int by = h - 27, bw = w - 140;
-                using (var p = new Pen(cTrack, 6)) g.DrawLine(p, 24, by, 24 + bw, by);
-                int fw = bw * prog / 100;
-                if (fw > 0) using (var p = new Pen(accent, 6)) g.DrawLine(p, 24, by, 24 + fw, by);
-                TextRenderer.DrawText(g, pct, fPct, new Rectangle(w - 92, h - 38, 56, 20), cDim,
+                int by = h - 28, bw = w - 29 - 12 - 40 - 8;
+                using (var path = Round.Path_(new Rectangle(29, by, bw, 4), 2))
+                using (var b = new SolidBrush(th.Raised))
+                    g.FillPath(b, path);
+                int fw = Math.Max(0, bw * prog / 100);
+                if (fw > 0)
+                {
+                    using (var path = Round.Path_(new Rectangle(29, by, fw, 4), 2))
+                    using (var b = new SolidBrush(fc))
+                        g.FillPath(b, path);
+                }
+                TextRenderer.DrawText(g, pct, fMono, new Rectangle(w - 12 - 40, h - 28, 40, 16), th.TextTertiary,
                     TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter | TextFormatFlags.Right);
             };
 
             card.Click += (s, e) => EditTask(t);
-            card.MouseEnter += (s, e) => card.BorderColor = th.Accent;
-            card.MouseLeave += (s, e) => card.BorderColor = th.Line;
-
             return card;
         }
 
         void CreateBoard()
         {
-            lblSub.Text = L.T("loading");
             ThreadPool.QueueUserWorkItem(_ =>
             {
                 try
@@ -2476,12 +3064,22 @@ namespace NexusBoard
                             BuildMenu();
                             LoadBoard();
                         }
-                        else lblSub.Text = L.T("offline");
+                        else
+                        {
+                            offline = true;
+                            firstLoad = false;
+                            Render();
+                        }
                     });
                 }
                 catch
                 {
-                    Ui(() => lblSub.Text = L.T("offline"));
+                    Ui(() =>
+                    {
+                        offline = true;
+                        firstLoad = false;
+                        Render();
+                    });
                 }
             });
         }
@@ -2491,7 +3089,7 @@ namespace NexusBoard
         {
             return new Round
             {
-                Radius = 16,
+                Radius = 8,
                 Fill = th.Card,
                 BackColor = th.Panel,
                 BorderColor = th.Line,
@@ -2526,12 +3124,19 @@ namespace NexusBoard
                     {
                         train = data;
                         lastSync = DateTime.Now;
+                        offline = false;
+                        firstLoad = false;
                         Render();
                     });
                 }
                 catch
                 {
-                    Ui(() => lblSub.Text = L.T("offline"));
+                    Ui(() =>
+                    {
+                        offline = true;
+                        firstLoad = false;
+                        Render();
+                    });
                 }
                 finally { Interlocked.Exchange(ref trainBusy, 0); }
             });
@@ -2557,7 +3162,7 @@ namespace NexusBoard
             {
                 var empty = new Round
                 {
-                    Radius = 18,
+                    Radius = 8,
                     Fill = th.Card,
                     BackColor = th.Panel,
                     BorderColor = th.Line,
@@ -2585,7 +3190,7 @@ namespace NexusBoard
                 int bubbleWidth = Math.Max(220, Math.Min(width, 640));
                 var bubble = new Round
                 {
-                    Radius = 16,
+                    Radius = 8,
                     Fill = mine ? th.Accent : th.Card,
                     BackColor = th.Panel,
                     BorderColor = mine ? th.Accent : th.Line,
@@ -2682,7 +3287,12 @@ namespace NexusBoard
                 }
                 else
                 {
-                    Ui(() => lblSub.Text = L.T("offline"));
+                    Ui(() =>
+                    {
+                        offline = true;
+                        firstLoad = false;
+                        Render();
+                    });
                 }
                 if (chatReloadPending)
                 {
@@ -2712,13 +3322,13 @@ namespace NexusBoard
         /// <summary>Битый ts не должен валить окно: без времени — прочерк, а не 03:00 1970.</summary>
         static string ChatTime(long ts)
         {
-            if (ts <= 0) return "—";
+            if (ts <= 0) return "-";
             try
             {
                 long ms = ts < 100000000000L ? ts * 1000 : ts;
                 return DateTimeOffset.FromUnixTimeMilliseconds(ms).ToLocalTime().ToString("HH:mm");
             }
-            catch { return "—"; }
+            catch { return "-"; }
         }
 
         void SendChat()
@@ -2810,7 +3420,7 @@ namespace NexusBoard
             var bar = new Bar
             {
                 Value = (int)Math.Round(pct),
-                Track = th.Name == "frost" ? Color.FromArgb(222, 230, 244) : th.Line,
+                Track = th.Raised,
                 Fill = th.Accent,
                 Location = new Point(22, 112),
                 Size = new Size(w - 44, 8)
@@ -2900,7 +3510,7 @@ namespace NexusBoard
 
         Control Metric(string label, string value, int width)
         {
-            var card = new Round { Radius = 14, Fill = th.Card, BackColor = th.Panel, BorderColor = th.Line, Size = new Size(width, 86), Margin = new Padding(0, 0, 12, 12) };
+            var card = new Round { Radius = 8, Fill = th.Card, BackColor = th.Panel, BorderColor = th.Line, Size = new Size(width, 86), Margin = new Padding(0, 0, 12, 12) };
             card.Controls.Add(Abs(Txt(label.ToUpperInvariant(), th, 8f, true, th.Dim), 16, 14));
             card.Controls.Add(Abs(Txt(value, th, 14f, true, th.Text), 16, 38));
             card.OpaqueChildren();
@@ -2944,6 +3554,7 @@ namespace NexusBoard
                                 Mode = Str(d, "Mode"),
                                 Status = Str(d, "Status"),
                                 Section = Str(d, "Section"),
+                                Updated = Str(d, "Updated"),
                                 Progress = (int)Num(d, "Progress")
                             });
                         }
@@ -2964,12 +3575,18 @@ namespace NexusBoard
                         tasks = parsedTasks;
                         sections = parsedSections;
                         lastSync = DateTime.Now;
-                        Render();
+                        offline = false;
+                        DataReady();
                     });
                 }
                 catch
                 {
-                    Ui(() => lblSub.Text = L.T("offline"));
+                    Ui(() =>
+                    {
+                        offline = true;
+                        firstLoad = false;
+                        Render();
+                    });
                 }
                 finally { Interlocked.Exchange(ref boardBusy, 0); }
             });
@@ -3031,6 +3648,10 @@ namespace NexusBoard
             {
                 viewsView = true;
             }
+            if (view == "train")
+            {
+                trainView = true;
+            }
             if (!string.IsNullOrEmpty(theme))
             {
                 th = Theme.Get(theme);
@@ -3044,6 +3665,7 @@ namespace NexusBoard
             ApplyTheme();
             if (chatView) { Render(); LoadChat(true); }
             else if (viewsView) { Render(); LoadViews(); }
+            else if (trainView) { Render(); LoadTrain(); }
             else LoadBoard();
         }
 
@@ -3390,7 +4012,7 @@ namespace NexusBoard
                 // в %TEMP% до следующей попытки
                 try { File.Delete(file); } catch { }
                 lblSub.Text = (L.Lang == "en" ? "update " : "обновление ") + ver +
-                    (L.Lang == "en" ? " is ready — press ↓" : " готово — нажми ↓");
+                    (L.Lang == "en" ? " is ready, press the update button" : " готово, нажми кнопку обновления");
                 return;
             }
             try
@@ -3801,7 +4423,7 @@ namespace NexusBoard
                 string code = MainForm.FormatBoardKey(raw);
                 hint.Text = raw.Length < 16
                     ? code + "  " + raw.Length + "/16"
-                    : code + (L.Lang == "en" ? "  ✓ ready" : "  ✓ можно подключать");
+                    : code + (L.Lang == "en" ? "  ready to connect" : "  можно подключать");
             };
             box.TextChanged += (s, e) => showCode();
             showCode();
