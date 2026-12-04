@@ -15,9 +15,9 @@ using System.Web.Script.Serialization;
 [assembly: System.Reflection.AssemblyTitle("Nexus Board")]
 [assembly: System.Reflection.AssemblyProduct("Nexus Board")]
 [assembly: System.Reflection.AssemblyCompany("Nexus x AutSquad")]
-[assembly: System.Reflection.AssemblyFileVersion("2.2.10")]
-[assembly: System.Reflection.AssemblyVersion("2.2.10")]
-[assembly: System.Reflection.AssemblyInformationalVersion("2.2.10")]
+[assembly: System.Reflection.AssemblyFileVersion("2.2.11")]
+[assembly: System.Reflection.AssemblyVersion("2.2.11")]
+[assembly: System.Reflection.AssemblyInformationalVersion("2.2.11")]
 
 namespace NexusBoard
 {
@@ -29,14 +29,18 @@ namespace NexusBoard
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         static extern bool PrintWindow(IntPtr hWnd, IntPtr hdc, uint flags);
 
-        public const string Version = "2.2.10";
+        public const string Version = "2.2.11";
         // 2.2.7 = 23, 2.2.8 = 24 (server/app/pc/latest.json объявляет 24).
-        public const int VersionCode = 26;
+        public const int VersionCode = 27;
         public static bool OpenKeyOnStart = false;
         public const string UpdateArg = "/update";
 
         [System.Runtime.InteropServices.DllImport("kernel32.dll")]
         static extern bool AttachConsole(int pid);
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        internal static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+        public const int WM_SETREDRAW = 0x0B;
 
         [STAThread]
         static void Main(string[] args)
@@ -535,6 +539,7 @@ namespace NexusBoard
         public string Theme = "midnight";
         public string Lang = "ru";
         public string AutoUpdatedTo = "";
+        public bool Fps = false;
 
         static string File_
         {
@@ -877,11 +882,17 @@ namespace NexusBoard
         public int Radius = 14;
         public Color Fill = Color.White;
         public Color BorderColor = Color.Gray;
+        /// <summary>Дорисовка содержимого прямо в карточке (текст, полоса прогресса) —
+        /// вместо дочерних Label/Panel: на каждый контрол приходится свой HWND,
+        /// и создание ~350 HWND при rebuild'е списка — основной остаточный тормоз.</summary>
+        public Action<Graphics> DrawHook;
 
         public Round()
         {
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
-            BackColor = Color.Transparent;
+            // BackColor=Transparent здесь был главным тормозом: GDI-симуляция прозрачности
+            // перерисовывает родителя под каждым контролом. Задаётся конкретный цвет
+            // подложки (th.Panel у карточек в списках, th.Card у детей карточки) в местах создания.
         }
 
         /// <summary>
@@ -906,6 +917,7 @@ namespace NexusBoard
                 using (var b = new SolidBrush(Fill)) g.FillPath(b, path);
                 using (var p = new Pen(BorderColor)) g.DrawPath(p, path);
             }
+            if (DrawHook != null) DrawHook(g);
         }
 
         
@@ -999,7 +1011,8 @@ namespace NexusBoard
             get
             {
                 var cp = base.CreateParams;
-                cp.ExStyle |= 0x02000000; // WS_EX_COMPOSITED: окно+дети в один буфер, без расслоения
+                // WS_EX_COMPOSITED убран: он превращал каждый скролл в перерисовку всего окна
+                // (двойная буферизация уже есть на списках и карточках — расслоения нет и без него).
                 return cp;
             }
         }
@@ -1012,6 +1025,7 @@ namespace NexusBoard
             api = new Api(settings.Base);
             api.Key = settings.Key;
             boardId = settings.Board;
+            FpsTest = settings.Fps || Array.IndexOf(Environment.GetCommandLineArgs(), "--fps-test") >= 0;
 
             Text = "Nexus Board";
             ShowIcon = true;
@@ -1247,7 +1261,9 @@ namespace NexusBoard
                 WrapContents = false,
                 AutoScroll = true,
                 Padding = new Padding(30, 6, 24, 26),
-                BackColor = Color.Transparent
+                // Сплошной th.Panel вместо Transparent: симуляция прозрачности поверх
+                // градиента формы — второй по цене тормоз rebuild'а и скролла.
+                BackColor = th.Panel
             };
             Controls.Add(list);
             list.BringToFront();
@@ -1535,6 +1551,7 @@ namespace NexusBoard
         {
             if (c is Round || c is FlatButton || c is Bar) return;
             if (c is Label) c.ForeColor = th.Text;
+            if (c is BufFlow) { c.BackColor = th.Panel; return; } // список — сплошная подложка, не прозрачность
             if (c is Panel || c is FlowLayoutPanel) c.BackColor = Color.Transparent;
             if (c is ContextMenuStrip) { c.BackColor = th.Panel; c.ForeColor = th.Text; }
             foreach (Control k in c.Controls) PaintCtl(k);
@@ -1558,12 +1575,24 @@ namespace NexusBoard
             }
         }
 
+        /// <summary>
+        /// WM_SETREDRAW off на время массовой пересборки списка: без него каждый Add
+        /// вызывает немедленную перерисовку видимого списка. On + Invalidate — один кадр.
+        /// </summary>
+        void ListRedraw(bool on)
+        {
+            try { Program.SendMessage(list.Handle, Program.WM_SETREDRAW, (IntPtr)(on ? 1 : 0), IntPtr.Zero); }
+            catch { }
+            if (on) list.Invalidate(true);
+        }
+
         void Render()
         {
             if (trainView && !HasNexusKey()) trainView = false;
             if (list != null) renderedWidth = list.ClientSize.Width;
             if (FpsTest && fpsWatch == null) fpsWatch = System.Diagnostics.Stopwatch.StartNew();
             var sw = FpsTest ? System.Diagnostics.Stopwatch.StartNew() : null;
+            string view = chatView ? "chat" : trainView ? "train" : viewsView ? "views" : "tasks";
             RenderTabs();
             if (chatView) RenderChat();
             else if (trainView) RenderTraining();
@@ -1578,7 +1607,7 @@ namespace NexusBoard
             }
             // Полный Invalidate() формы здесь был причиной «10 Гц»: каждый тик опроса
             // перерисовывал всё окно, включая статичный градиент. Дети инвалидируются сами.
-            if (sw != null) FpsLog("render " + sw.ElapsedMilliseconds + "ms controls=" + (list != null ? list.Controls.Count : 0)
+            if (sw != null) FpsLog("render[" + view + "] " + sw.ElapsedMilliseconds + "ms controls=" + (list != null ? list.Controls.Count : 0)
                 + " sig=" + (listSig == null ? 0 : listSig.Length) + "#" + (listSig == null ? 0 : listSig.GetHashCode()));
         }
 
@@ -1714,6 +1743,7 @@ namespace NexusBoard
             {
                 Radius = 13,
                 Fill = active ? th.Accent : Color.FromArgb(Math.Min(255, th.Card.A + 12), th.Card),
+                BackColor = th.Panel,
                 BorderColor = active ? th.Accent : th.Line,
                 Size = new Size(w, 40),
                 Margin = new Padding(0, 0, 9, 0),
@@ -1843,6 +1873,7 @@ namespace NexusBoard
             {
                 Radius = 16,
                 Fill = th.Card,
+                BackColor = th.Panel,
                 BorderColor = th.Line,
                 Width = width,
                 Height = h,
@@ -1915,11 +1946,12 @@ namespace NexusBoard
                         Font = FontCache.Get("Segoe UI", 9.5f, FontStyle.Regular)
                     });
                 }
-                card.Controls.Add(new Round { Radius = 6, Fill = th.Line, BorderColor = th.Line, Location = new Point(24, 70), Size = new Size(width - 150, 10) });
+                card.Controls.Add(new Round { Radius = 6, Fill = th.Line, BackColor = th.Card, BorderColor = th.Line, Location = new Point(24, 70), Size = new Size(width - 150, 10) });
                 var fillBar = new Round
                 {
                     Radius = 6,
                     Fill = th.Accent,
+                    BackColor = th.Card,
                     BorderColor = th.Accent,
                     Location = new Point(24, 70),
                     Size = new Size(Math.Max(6, (width - 150) * pct / 100), 10)
@@ -2213,7 +2245,10 @@ namespace NexusBoard
             if (sig == listSig) return;
             listSig = sig;
             list.SuspendLayout();
+            var swC = FpsTest ? System.Diagnostics.Stopwatch.StartNew() : null;
+            ListRedraw(false);
             ClearControls(list);
+            if (swC != null) FpsLog("clear " + swC.ElapsedMilliseconds + "ms");
             listCardWidth = Math.Max(420, list.ClientSize.Width - 58);
             if (blocks.Count == 0)
             {
@@ -2221,6 +2256,7 @@ namespace NexusBoard
                 {
                     Radius = 18,
                     Fill = th.Card,
+                    BackColor = th.Panel,
                     BorderColor = th.Line,
                     Width = listCardWidth,
                     Height = 150,
@@ -2253,10 +2289,14 @@ namespace NexusBoard
                 empty.OpaqueChildren();
                 list.Controls.Add(empty);
                 list.ResumeLayout();
+                ListRedraw(true);
                 return;
             }
-            foreach (var b in blocks) list.Controls.Add(ViewCard(b));
+            var cards = new Control[blocks.Count];
+            for (int i = 0; i < blocks.Count; i++) cards[i] = ViewCard(blocks[i]);
+            list.Controls.AddRange(cards);
             list.ResumeLayout();
+            ListRedraw(true);
         }
 
         void OpenCodeBlock(string id, string title)
@@ -2289,7 +2329,11 @@ namespace NexusBoard
             if (sig == listSig) return;
             listSig = sig;
             list.SuspendLayout();
+            var swC = FpsTest ? System.Diagnostics.Stopwatch.StartNew() : null;
+            ListRedraw(false);
             ClearControls(list);
+            if (swC != null) FpsLog("clear " + swC.ElapsedMilliseconds + "ms");
+            var swA = FpsTest ? System.Diagnostics.Stopwatch.StartNew() : null;
 
             if (shown.Count == 0)
             {
@@ -2297,6 +2341,7 @@ namespace NexusBoard
                 {
                     Radius = 18,
                     Fill = th.Card,
+                    BackColor = th.Panel,
                     BorderColor = th.Line,
                     Width = Math.Min(listCardWidth, Math.Max(380, list.ClientSize.Width - 60)),
                     Height = 140,
@@ -2330,9 +2375,16 @@ namespace NexusBoard
                 empty.OpaqueChildren();
                 list.Controls.Add(empty);
             }
-
-            foreach (var t in shown) list.Controls.Add(TaskCard(t));
+            else
+            {
+                var cards = new Control[shown.Count];
+                for (int i = 0; i < shown.Count; i++) cards[i] = TaskCard(shown[i]);
+                if (swA != null) FpsLog("build " + swA.ElapsedMilliseconds + "ms");
+                list.Controls.AddRange(cards);
+            }
             list.ResumeLayout();
+            ListRedraw(true);
+            if (swA != null) FpsLog("adds " + swA.ElapsedMilliseconds + "ms");
         }
 
         static int Rank(string status)
@@ -2362,91 +2414,46 @@ namespace NexusBoard
             {
                 Radius = 16,
                 Fill = th.Card,
+                BackColor = th.Panel,
                 BorderColor = th.Line,
                 Width = listCardWidth,
                 Height = h,
                 Margin = new Padding(0, 0, 0, 12),
                 Cursor = Cursors.Hand
             };
-
-            var stripe = new Panel { BackColor = StatusColor(t.Status), Location = new Point(0, 18), Size = new Size(4, h - 36) };
-            card.Controls.Add(stripe);
-
-            var title = new Label
+            // Всё содержимое рисуется в самой карточке: у Label/Panel на каждый — свой HWND,
+            // и создание ~300 HWND на 53 карточки стоило дороже самой отрисовки.
+            Color accent = StatusColor(t.Status);
+            Color cText = th.Text, cDim = th.Dim, cTrack = th.Line;
+            string title = t.Title, note = t.Note, state = L.T(t.Status).ToUpper(), pct = t.Progress + "%";
+            int prog = Math.Max(0, Math.Min(100, t.Progress));
+            int w = card.Width;
+            var fTitle = FontCache.Get("Segoe UI Semibold", 12.5f, FontStyle.Regular);
+            var fState = FontCache.Get("Segoe UI", 8.5f, FontStyle.Bold);
+            var fNote = FontCache.Get("Segoe UI", 9.5f, FontStyle.Regular);
+            var fPct = FontCache.Get("Segoe UI Semibold", 9.5f, FontStyle.Regular);
+            card.DrawHook = g =>
             {
-                Text = t.Title,
-                AutoSize = false,
-                Width = card.Width - 200,
-                Height = 26,
-                Location = new Point(24, 18),
-                Font = FontCache.Get("Segoe UI Semibold", 12.5f, FontStyle.Regular),
-                ForeColor = th.Text,
-                BackColor = Color.Transparent
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                using (var b = new SolidBrush(accent)) g.FillRectangle(b, 0, 18, 4, h - 36);
+                TextRenderer.DrawText(g, title, fTitle, new Rectangle(24, 18, w - 200, 26), cText,
+                    TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+                TextRenderer.DrawText(g, state, fState, new Rectangle(w - 140, 20, 120, 22), accent,
+                    TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter | TextFormatFlags.Right | TextFormatFlags.EndEllipsis);
+                if (!string.IsNullOrEmpty(note))
+                    TextRenderer.DrawText(g, note, fNote, new Rectangle(24, 48, w - 70, 20), cDim,
+                        TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+                int by = h - 27, bw = w - 140;
+                using (var p = new Pen(cTrack, 6)) g.DrawLine(p, 24, by, 24 + bw, by);
+                int fw = bw * prog / 100;
+                if (fw > 0) using (var p = new Pen(accent, 6)) g.DrawLine(p, 24, by, 24 + fw, by);
+                TextRenderer.DrawText(g, pct, fPct, new Rectangle(w - 92, h - 38, 56, 20), cDim,
+                    TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter | TextFormatFlags.Right);
             };
-            card.Controls.Add(title);
 
-            var state = new Label
-            {
-                Text = L.T(t.Status).ToUpper(),
-                AutoSize = false,
-                Width = 120,
-                Height = 22,
-                Location = new Point(card.Width - 140, 20),
-                TextAlign = ContentAlignment.MiddleRight,
-                Font = FontCache.Get("Segoe UI", 8.5f, FontStyle.Bold),
-                ForeColor = StatusColor(t.Status),
-                BackColor = Color.Transparent
-            };
-            card.Controls.Add(state);
-
-            if (!string.IsNullOrEmpty(t.Note))
-            {
-                var note = new Label
-                {
-                    Text = t.Note,
-                    AutoSize = false,
-                    Width = card.Width - 70,
-                    Height = 20,
-                    Location = new Point(24, 48),
-                    ForeColor = th.Dim,
-                    BackColor = Color.Transparent,
-                    AutoEllipsis = true,
-                    Font = FontCache.Get("Segoe UI", 9.5f, FontStyle.Regular)
-                };
-                card.Controls.Add(note);
-            }
-
-            var bar = new Bar
-            {
-                Location = new Point(24, h - 30),
-                Size = new Size(card.Width - 140, 6),
-                Track = th.Line,
-                Fill = StatusColor(t.Status),
-                Value = Math.Max(0, Math.Min(100, t.Progress)),
-                BackColor = Color.Transparent
-            };
-            card.Controls.Add(bar);
-
-            var pct = new Label
-            {
-                Text = t.Progress + "%",
-                AutoSize = false,
-                Width = 56,
-                Height = 20,
-                Location = new Point(card.Width - 92, h - 38),
-                TextAlign = ContentAlignment.MiddleRight,
-                ForeColor = th.Dim,
-                BackColor = Color.Transparent,
-                Font = FontCache.Get("Segoe UI Semibold", 9.5f, FontStyle.Regular)
-            };
-            card.Controls.Add(pct);
-
-            EventHandler open = (s, e) => EditTask(t);
-            card.Click += open;
-            foreach (Control c in card.Controls) c.Click += open;
+            card.Click += (s, e) => EditTask(t);
             card.MouseEnter += (s, e) => card.BorderColor = th.Accent;
             card.MouseLeave += (s, e) => card.BorderColor = th.Line;
-            card.OpaqueChildren();
 
             return card;
         }
@@ -2486,6 +2493,7 @@ namespace NexusBoard
             {
                 Radius = 16,
                 Fill = th.Card,
+                BackColor = th.Panel,
                 BorderColor = th.Line,
                 Size = new Size(w, h),
                 Margin = new Padding(0, 0, 0, 12)
@@ -2540,7 +2548,10 @@ namespace NexusBoard
             if (sig == listSig) return;
             listSig = sig;
             list.SuspendLayout();
+            var swC = FpsTest ? System.Diagnostics.Stopwatch.StartNew() : null;
+            ListRedraw(false);
             ClearControls(list);
+            if (swC != null) FpsLog("clear " + swC.ElapsedMilliseconds + "ms");
 
             if (chatMsgs.Count == 0)
             {
@@ -2548,6 +2559,7 @@ namespace NexusBoard
                 {
                     Radius = 18,
                     Fill = th.Card,
+                    BackColor = th.Panel,
                     BorderColor = th.Line,
                     Size = new Size(Math.Min(width, 520), 92),
                     Margin = new Padding(0, 0, 0, 12)
@@ -2566,6 +2578,7 @@ namespace NexusBoard
                 list.Controls.Add(empty);
             }
 
+            var bubbles = new System.Collections.Generic.List<Control>(chatMsgs.Count);
             foreach (var m in chatMsgs)
             {
                 bool mine = m.From == "owner";
@@ -2574,6 +2587,7 @@ namespace NexusBoard
                 {
                     Radius = 16,
                     Fill = mine ? th.Accent : th.Card,
+                    BackColor = th.Panel,
                     BorderColor = mine ? th.Accent : th.Line,
                     Size = new Size(bubbleWidth, 10),
                     Margin = new Padding(mine ? Math.Max(0, width - bubbleWidth) : 0, 0, 0, 10)
@@ -2601,10 +2615,12 @@ namespace NexusBoard
                 bubble.Controls.Add(body);
                 bubble.Height = body.PreferredHeight + 52;
                 bubble.OpaqueChildren();
-                list.Controls.Add(bubble);
+                bubbles.Add(bubble);
             }
+            list.Controls.AddRange(bubbles.ToArray());
 
             list.ResumeLayout();
+            ListRedraw(true);
             if (list.Controls.Count > 0)
             {
                 list.ScrollControlIntoView(list.Controls[list.Controls.Count - 1]);
@@ -2749,6 +2765,7 @@ namespace NexusBoard
             // сброс сигнатуры: другой вид мог перестроить список
             listSig = "train|" + (train == null ? "null" : (Num(train, "pct").ToString("0") + "/" + Str(train, "step"))) + "|" + th.Name + L.Lang;
             ClearControls(list);
+            ListRedraw(false);
             list.FlowDirection = FlowDirection.TopDown;
             list.WrapContents = false;
             int w = Math.Max(600, list.ClientSize.Width - 60);
@@ -2760,14 +2777,18 @@ namespace NexusBoard
                     ? "Training is hidden for regular boards.\nSettings (Ctrl+Alt+S) → field «Nexus key»."
                     : "Обучение видно только с ключом Nexus.\nНастройки (Ctrl+Alt+S) → поле «Ключ Nexus».",
                     th, 10f, false, th.Dim), 20, 22));
+                card.OpaqueChildren();
                 list.Controls.Add(card);
+                ListRedraw(true);
                 return;
             }
             if (train == null)
             {
                 var card = Card(w, 90);
                 card.Controls.Add(Abs(Txt(L.T("loading"), th, 10f, false, th.Dim), 20, 24));
+                card.OpaqueChildren();
                 list.Controls.Add(card);
+                ListRedraw(true);
                 return;
             }
 
@@ -2796,6 +2817,7 @@ namespace NexusBoard
             };
             head.Controls.Add(bar);
             head.Controls.Add(Abs(Txt(step, th, 10f, false, th.Text), 22, 130));
+            head.OpaqueChildren();
             list.Controls.Add(head);
 
             var metrics = new FlowLayoutPanel
@@ -2803,7 +2825,7 @@ namespace NexusBoard
                 FlowDirection = FlowDirection.LeftToRight,
                 WrapContents = true,
                 AutoSize = true,
-                BackColor = Color.Transparent,
+                BackColor = th.Panel,
                 Margin = new Padding(0, 0, 0, 4)
             };
             int mw = Math.Max(150, (w - 36) / 4);
@@ -2820,6 +2842,7 @@ namespace NexusBoard
             var chainText = Txt(Join(train, "chainLines", 6), th, 8.5f, false, th.Dim);
             chainText.Font = FontCache.Get("Consolas", 8.5f, FontStyle.Regular);
             chain.Controls.Add(Abs(chainText, 20, 38));
+            chain.OpaqueChildren();
             list.Controls.Add(chain);
 
             var log = Card(w, 0);
@@ -2829,7 +2852,9 @@ namespace NexusBoard
             var mono = Txt(LogTail(10), th, 8.5f, false, th.Dim);
             mono.Font = FontCache.Get("Consolas", 8.5f, FontStyle.Regular);
             log.Controls.Add(Abs(mono, 20, 38));
+            log.OpaqueChildren();
             list.Controls.Add(log);
+            ListRedraw(true);
         }
 
         /// <summary>Русские единицы сервера («шагов», «с/шаг») в английском интерфейсе.</summary>
@@ -2875,7 +2900,7 @@ namespace NexusBoard
 
         Control Metric(string label, string value, int width)
         {
-            var card = new Round { Radius = 14, Fill = th.Card, BorderColor = th.Line, Size = new Size(width, 86), Margin = new Padding(0, 0, 12, 12) };
+            var card = new Round { Radius = 14, Fill = th.Card, BackColor = th.Panel, BorderColor = th.Line, Size = new Size(width, 86), Margin = new Padding(0, 0, 12, 12) };
             card.Controls.Add(Abs(Txt(label.ToUpperInvariant(), th, 8f, true, th.Dim), 16, 14));
             card.Controls.Add(Abs(Txt(value, th, 14f, true, th.Text), 16, 38));
             card.OpaqueChildren();
