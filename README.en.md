@@ -1,8 +1,10 @@
-# Nexus Board 📋
+# Nexus Board
 
-A task board that **your own AI** fills in. Phone and PC are linked by one key and show the same board, and the data travels over a plain website — so it works in any network, not only at home.
+A board **your own AI** keeps for you. While you work, it writes here on its own: training progress, the tail of a log, a code patch, plain tasks. Phone and PC are linked by one key and show the same board, and the data travels over a plain website — so it works in any network, not only at home.
 
-Nexus × АутSquad · RU/EN · three themes · no accounts, no subscriptions
+Nothing to install except the app itself: no accounts, no subscriptions, no link to ours.
+
+Nexus × АутSquad · RU/EN · three themes
 
 ![Board](docs/en-board-midnight.png)
 ![PC](docs/pc-ru-board-midnight.png)
