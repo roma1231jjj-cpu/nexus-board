@@ -764,6 +764,7 @@ public class MainActivity extends AppCompatActivity implements BoardAdapter.List
         String board = linkParam(v, "b").toLowerCase(Locale.ROOT);
         String key = linkParam(v, "k");
         if (Prefs.validBoardId(board)) {
+            boolean sameBoard = board.equals(prefs.boardId());
             prefs.boardId(board);
             if (Prefs.validKey(key)) {
                 // A k= from a link is usually the key of someone else's
@@ -773,8 +774,11 @@ public class MainActivity extends AppCompatActivity implements BoardAdapter.List
                 prefs.key(key);
                 prefs.personal(!own);
             } else {
-                // No key, or a key the server would reject: open the board
-                // as public and leave the saved key untouched.
+                // No key in the link: a saved key belongs to the previous
+                // board and would turn on owner mode there, so it is reset
+                // when the board changes. Re-opening your own board keeps
+                // its saved key.
+                if (!sameBoard) prefs.key("");
                 prefs.personal(false);
             }
             resetBoardState();
@@ -790,6 +794,12 @@ public class MainActivity extends AppCompatActivity implements BoardAdapter.List
         if (single.length() != 16) {
             toast(R.string.key_bad);
             return false;
+        }
+        if (!single.equals(prefs.boardId())) {
+            // Changing the board by id: the old key would reach another
+            // board and enable owner mode there.
+            prefs.key("");
+            prefs.personal(false);
         }
         prefs.boardId(single);
         resetBoardState();

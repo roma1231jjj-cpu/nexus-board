@@ -15,9 +15,9 @@ using System.Web.Script.Serialization;
 [assembly: System.Reflection.AssemblyTitle("Nexus Board")]
 [assembly: System.Reflection.AssemblyProduct("Nexus Board")]
 [assembly: System.Reflection.AssemblyCompany("Nexus x AutSquad")]
-[assembly: System.Reflection.AssemblyFileVersion("2.2.12")]
-[assembly: System.Reflection.AssemblyVersion("2.2.12")]
-[assembly: System.Reflection.AssemblyInformationalVersion("2.2.12")]
+[assembly: System.Reflection.AssemblyFileVersion("2.2.13")]
+[assembly: System.Reflection.AssemblyVersion("2.2.13")]
+[assembly: System.Reflection.AssemblyInformationalVersion("2.2.13")]
 
 namespace NexusBoard
 {
@@ -29,9 +29,9 @@ namespace NexusBoard
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         static extern bool PrintWindow(IntPtr hWnd, IntPtr hdc, uint flags);
 
-        public const string Version = "2.2.12";
+        public const string Version = "2.2.13";
         // 2.2.7 = 23, 2.2.8 = 24 (server/app/pc/latest.json объявляет 24).
-        public const int VersionCode = 27;
+        public const int VersionCode = 28;
         public static bool OpenKeyOnStart = false;
         public const string UpdateArg = "/update";
 
@@ -1596,7 +1596,7 @@ namespace NexusBoard
         void StatusbarPaint(object s, PaintEventArgs e)
         {
             var g = e.Graphics;
-            g.FillRectangle(new SolidBrush(th.Canvas), statusbar.ClientRectangle);
+            using (var b = new SolidBrush(th.Canvas)) g.FillRectangle(b, statusbar.ClientRectangle);
             using (var p = new Pen(th.BorderSubtle)) g.DrawLine(p, 0, 0, statusbar.Width, 0);
             var f = FontCache.Get("Cascadia Mono", 8.25f, FontStyle.Regular);
             TextRenderer.DrawText(g, "NEXUS BOARD " + Program.Version, f, new Rectangle(24, 0, 300, 28),
@@ -2002,7 +2002,8 @@ namespace NexusBoard
             var sb = new System.Text.StringBuilder("tabs2|")
                 .Append(activeSection).Append('|').Append(trainView).Append(chatView).Append(viewsView)
                 .Append('|').Append(HasNexusKey()).Append('|').Append(th.Name).Append('|').Append(L.Lang)
-                .Append('|').Append(tasks.Count).Append('|').Append(sections.Count).Append('|').Append(chatMsgs.Count);
+                .Append('|').Append(tasks.Count).Append('|').Append(ActiveCount())
+                .Append('|').Append(sections.Count).Append('|').Append(chatMsgs.Count);
             foreach (var s in sections) sb.Append(s.Id).Append(':').Append(s.Name).Append(';');
             string sig = sb.ToString();
             if (sig == tabsSig) return;

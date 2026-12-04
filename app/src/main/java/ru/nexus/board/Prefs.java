@@ -156,6 +156,9 @@ public final class Prefs {
         synchronized (BOARD_LOCK) {
             id = p.boardId();
             if (validBoardId(id)) return id;
+            String prevKey = p.key();
+            boolean prevPersonal = p.personal();
+            boolean created = false;
             try {
                 // A new board is always created keyless: a saved key belongs
                 // to another board and would silently lock the fresh one.
@@ -169,9 +172,17 @@ public final class Prefs {
                     // A board created without any key is personal: /api/train
                     // stays closed and the training tab must not appear.
                     p.personal(true);
+                    created = true;
                     return fresh;
                 }
             } catch (Exception ignored) {
+            } finally {
+                if (!created) {
+                    // The saved key belonged to the previous board: give it
+                    // back when creation failed, the user may still need it.
+                    p.key(prevKey);
+                    p.personal(prevPersonal);
+                }
             }
             return "";
         }
@@ -181,8 +192,8 @@ public final class Prefs {
         return id != null && id.matches("^[a-f0-9]{16}$");
     }
 
-    /** Сервер допускает ключи 8–64 из букв, цифр, _ и -; 16-hex тоже валиден. */
+    /** Сервер допускает ключи 8–64 из букв/цифр Unicode, _ и -; 16-hex тоже валиден. */
     public static boolean validKey(String k) {
-        return k != null && k.matches("^[A-Za-z0-9_-]{8,64}$");
+        return k != null && k.matches("^[\\p{L}\\p{N}_-]{8,64}$");
     }
 }

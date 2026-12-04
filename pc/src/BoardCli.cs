@@ -1228,6 +1228,14 @@ namespace NexusBoard.Cli
                     {
                         d[key] = inline;
                     }
+                    else if (OptionalValueFlags.Contains(key)
+                        && i + 1 < args.Length && KeyOf(args[i + 1]) != null)
+                    {
+                        // Флагу с необязательным значением следующий флаг не
+                        // достаётся: --clear --json это clear без значения и
+                        // включённый JSON-режим, а не --json вместо аргумента.
+                        d[key] = "";
+                    }
                     else
                     {
                         // Токен после флага-параметра — всегда его значение,
@@ -1927,6 +1935,24 @@ namespace NexusBoard.Cli
                         || !ShouldRunAsCli(new[] { "--note", "--done" }))
                 {
                     Out("SELFTEST FAIL: ShouldRunAsCli с --флаг=значение");
+                    return 1;
+                }
+                var clearJson = Parse(new[] { "--clear", "--json" }, out cmd);
+                if (Get(clearJson, "clear") != "" || Get(clearJson, "json") != "" || cmd != "clear")
+                {
+                    Out("SELFTEST FAIL: --clear --json");
+                    return 1;
+                }
+                var clearDone = Parse(new[] { "--clear", "done" }, out cmd);
+                if (Get(clearDone, "clear") != "done" || cmd != "clear")
+                {
+                    Out("SELFTEST FAIL: --clear done");
+                    return 1;
+                }
+                var clearEnd = Parse(new[] { "--clear" }, out cmd);
+                if (Get(clearEnd, "clear") != "")
+                {
+                    Out("SELFTEST FAIL: --clear без значения");
                     return 1;
                 }
 

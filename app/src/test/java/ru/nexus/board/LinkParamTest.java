@@ -1,6 +1,8 @@
 package ru.nexus.board;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -53,6 +55,16 @@ public class LinkParamTest {
     public void schemelessLink() throws Exception {
         assertEquals("0123456789abcdef", p("board.nexus-your-heper.ru/?b=0123456789abcdef", "b"));
         assertEquals("0123456789abcdef", p("board.nexus-your-heper.ru?b=0123456789abcdef", "b"));
+    }
+
+    @Test
+    public void keyAcceptsUnicodeLikeServer() {
+        assertTrue(Prefs.validKey("ключ-доски-1"));
+        assertTrue(Prefs.validKey("abcdef0123456789"));
+        assertTrue(Prefs.validKey("клей1234"));
+        assertFalse(Prefs.validKey("коротко"));
+        assertFalse(Prefs.validKey("с пробелом!"));
+        assertFalse(Prefs.validKey(null));
     }
 
     @Test
