@@ -257,7 +257,7 @@ public class MainActivity extends AppCompatActivity implements BoardAdapter.List
 
     private void reportFailure(int code) {
         if (code == 401 || code == 403) {
-            askKey();
+            needKeyTap();
         } else if (code == -1) {
             toast(R.string.net_error);
         } else if (code == 404) {
@@ -496,7 +496,8 @@ public class MainActivity extends AppCompatActivity implements BoardAdapter.List
                 swipe.setRefreshing(false);
                 updateTabs();
                 if (fAuth && fTasks == null) {
-                    askKey();
+                    // панель ключа — только по клику: сначала подсказка в статусе
+                    needKeyTap();
                     return;
                 }
                 if (fError != null && fTasks == null && fTrain == null) {
@@ -888,6 +889,14 @@ public class MainActivity extends AppCompatActivity implements BoardAdapter.List
     }
 
     private boolean keyDialogShown = false;
+
+    private void needKeyTap() {
+        if (!alive()) return;
+        status.setText(R.string.auth_tap);
+        status.setTextColor(warningColor());
+        status.setTypeface(Typeface.DEFAULT_BOLD);
+        status.setOnClickListener(v -> askKey());
+    }
 
     private void askKey() {
         if (keyDialogShown || !alive()) return;
@@ -1713,7 +1722,13 @@ public class MainActivity extends AppCompatActivity implements BoardAdapter.List
             String got = "";
             int code = 0;
             try {
-                got = Api.download(base + "/app/" + file, key, out);
+                got = Api.download(base + "/app/" + file, key, out, (read, total) -> {
+                    final int pct = (int) (read * 100 / total);
+                    final String txt = getString(R.string.update_dl_pct, pct, mb(read), mb(total));
+                    uiPost(() -> {
+                        if (alive() && !pendingUpdate.isEmpty()) status.setText(txt);
+                    });
+                });
             } catch (Api.AuthException e) {
                 code = 401;
             } catch (Exception ignored) {
@@ -1738,6 +1753,11 @@ public class MainActivity extends AppCompatActivity implements BoardAdapter.List
                 install(o);
             });
         });
+    }
+
+    private String mb(long b) {
+        double v = b / 1048576.0;
+        return String.format(Locale.ROOT, v < 10 ? "%.1f" : "%.0f", v);
     }
 
     private void install(File apk) {

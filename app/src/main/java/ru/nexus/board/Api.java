@@ -142,7 +142,15 @@ public final class Api {
     }
 
     /** Качает файл потоком на диск и возвращает его SHA-256 в hex. */
+    public interface Progress {
+        void on(long read, long total);
+    }
+
     public static String download(String url, String key, File out) throws IOException {
+        return download(url, key, out, null);
+    }
+
+    public static String download(String url, String key, File out, Progress p) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(withKey(url, key)).openConnection();
         c.setConnectTimeout(10000);
         c.setReadTimeout(30000);
@@ -166,11 +174,19 @@ public final class Api {
         InputStream in = c.getInputStream();
         FileOutputStream fos = new FileOutputStream(out);
         try {
+            long total = c.getContentLength();
+            long read = 0;
+            long lastUi = -1;
             byte[] buf = new byte[16384];
             int r;
             while ((r = in.read(buf)) > 0) {
                 fos.write(buf, 0, r);
                 md.update(buf, 0, r);
+                read += r;
+                if (p != null && total > 0 && read * 20 / total != lastUi) {
+                    lastUi = read * 20 / total;
+                    p.on(read, total);
+                }
             }
             fos.flush();
         } finally {

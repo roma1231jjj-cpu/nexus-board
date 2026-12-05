@@ -1035,7 +1035,7 @@ function handle(req, res) {
       });
       return res.end();
     }
-    const gated = !apiPass && !url.startsWith("/app/") && !url.startsWith("/api/app/");
+    const gated = !apiPass && !url.startsWith("/app/") && !url.startsWith("/api/app/") && url !== "/favicon.ico";
     if (gated && !allowed(req, parsed.searchParams)) {
       res.writeHead(401, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
       return res.end(gatePage());
@@ -1655,6 +1655,7 @@ function handle(req, res) {
   if (url === "/train" || url === "/train.html") return sendTrain(req, res, host, trainHost);
 
   if (url === "/" || url === "/index.html") return sendFile(res, INDEX, "text/html; charset=utf-8");
+  if (url === "/favicon.ico") return sendFile(res, path.join(__dirname, "favicon.ico"), "image/x-icon");
 
   res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" });
   return res.end("not found");

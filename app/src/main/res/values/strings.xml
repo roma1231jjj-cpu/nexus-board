@@ -19,13 +19,14 @@
     <string name="loss_chart">Динамика loss</string>
     <string name="key_title">Настройки доски</string>
     <string name="key_hint">ключ из ссылки</string>
-    <string name="key_ok">Открыть</string>
+    <string name="key_ok">Сохранить</string>
     <string name="key_cancel">Отмена</string>
     <string name="key_need">Введи ключ доступа</string>
     <string name="net_error">Нет связи с сервером</string>
     <string name="update_available">Доступно обновление %1$s</string>
     <string name="update_install">Установить</string>
     <string name="update_dl">Качаю обновление…</string>
+    <string name="update_dl_pct">Качаю обновление · %1$d%% · %2$s/%3$s МБ</string>
     <string name="update_ready">Готово, открываю установщик</string>
     <string name="all_sections">Всё</string>
     <string name="connect">Подключение</string>
@@ -55,6 +56,7 @@
     <string name="unit_per_step">с/шаг</string>
     <string name="connecting">Подключаюсь…</string>
     <string name="net_error_tap">нет связи · нажми, чтобы повторить</string>
+    <string name="auth_tap">нет доступа · нажми, чтобы ввести ключ</string>
     <string name="update_none">Обновлений нет, версия последняя</string>
 
     <string name="chat_title">Общение</string>
@@ -88,7 +90,7 @@
 
     <string name="code_title">Код</string>
     <string name="code_hint">текст документа…</string>
-    <string name="code_pull">Забрать</string>
+    <string name="code_pull">Забрать с сервера</string>
     <string name="code_save">Сохранить</string>
     <string name="code_saving">сохраняю…</string>
     <string name="code_saved">сохранено · v%1$d</string>

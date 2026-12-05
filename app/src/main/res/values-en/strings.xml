@@ -19,13 +19,14 @@
     <string name="loss_chart">Loss dynamics</string>
     <string name="key_title">Board settings</string>
     <string name="key_hint">key from the link</string>
-    <string name="key_ok">Open</string>
+    <string name="key_ok">Save</string>
     <string name="key_cancel">Cancel</string>
     <string name="key_need">Enter your access key</string>
     <string name="net_error">No connection to the server</string>
     <string name="update_available">Update %1$s available</string>
     <string name="update_install">Install</string>
     <string name="update_dl">Downloading update…</string>
+    <string name="update_dl_pct">Downloading update · %1$d%% · %2$s/%3$s MB</string>
     <string name="update_ready">Done, opening the installer</string>
     <string name="all_sections">All</string>
     <string name="connect">Connection</string>
@@ -55,6 +56,7 @@
     <string name="unit_per_step">s/step</string>
     <string name="connecting">Connecting…</string>
     <string name="net_error_tap">offline · tap to retry</string>
+    <string name="auth_tap">no access · tap to enter the key</string>
     <string name="update_none">No updates, latest version</string>
 
     <string name="chat_title">Chat</string>
@@ -88,7 +90,7 @@
 
     <string name="code_title">Code</string>
     <string name="code_hint">document text…</string>
-    <string name="code_pull">Pull</string>
+    <string name="code_pull">Pull from server</string>
     <string name="code_save">Save</string>
     <string name="code_saving">saving…</string>
     <string name="code_saved">saved · v%1$d</string>

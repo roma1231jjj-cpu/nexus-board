@@ -15,9 +15,9 @@ using System.Web.Script.Serialization;
 [assembly: System.Reflection.AssemblyTitle("Nexus Board")]
 [assembly: System.Reflection.AssemblyProduct("Nexus Board")]
 [assembly: System.Reflection.AssemblyCompany("Nexus x AutSquad")]
-[assembly: System.Reflection.AssemblyFileVersion("2.2.13")]
-[assembly: System.Reflection.AssemblyVersion("2.2.13")]
-[assembly: System.Reflection.AssemblyInformationalVersion("2.2.13")]
+[assembly: System.Reflection.AssemblyFileVersion("2.2.14")]
+[assembly: System.Reflection.AssemblyVersion("2.2.14")]
+[assembly: System.Reflection.AssemblyInformationalVersion("2.2.14")]
 
 namespace NexusBoard
 {
@@ -29,9 +29,9 @@ namespace NexusBoard
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         static extern bool PrintWindow(IntPtr hWnd, IntPtr hdc, uint flags);
 
-        public const string Version = "2.2.13";
-        // 2.2.7 = 23, 2.2.8 = 24 (server/app/pc/latest.json объявляет 24).
-        public const int VersionCode = 28;
+        public const string Version = "2.2.14";
+        // 2.2.7 = 23, 2.2.8 = 24 (server/app/pc/latest.json объявляет код рядом с версией).
+        public const int VersionCode = 29;
         public static bool OpenKeyOnStart = false;
         public const string UpdateArg = "/update";
 
@@ -643,9 +643,11 @@ namespace NexusBoard
             { "server", new[] { "Адрес сервера", "Server URL" } },
             { "sync", new[] { "Ключ синхронизации доски", "Board sync key" } },
             { "sync_hint", new[] { "Один и тот же ключ на ПК и телефоне даёт одну доску. Можно набирать группами: 7140-A973-CFE1-946D.", "Same key on PC and phone means one shared board. You can type it in groups: 7140-A973-CFE1-946D." } },
-            { "newboard", new[] { "Создать новую доску", "Create a new board" } },
+            { "newboard", new[] { "Новый ключ доски", "New board key" } },
             { "copied", new[] { "Ключ скопирован", "Key copied" } },
             { "save", new[] { "Сохранить", "Save" } },
+            { "save_task", new[] { "Сохранить задачу", "Save task" } },
+            { "save_settings", new[] { "Сохранить настройки", "Save settings" } },
             { "cancel", new[] { "Отмена", "Cancel" } },
             { "title", new[] { "Заголовок", "Title" } },
             { "note", new[] { "Заметка", "Note" } },
@@ -688,13 +690,14 @@ namespace NexusBoard
             { "nexus_key", new[] { "Ключ Nexus (включает вкладку «Обучение»)", "Nexus key (unlocks the Training tab)" } },
             { "nexus_hint", new[] { "необязательно", "optional" } },
             { "connect_body", new[] { "1. Это личная доска, ключ ниже.\n2. Тот же ключ на телефоне (долгое нажатие по заголовку) даёт одну доску на двух устройствах.\n3. ИИ заполняет её запросами POST /api/b/add?b=КЛЮЧ (title, note, status, progress).\n4. Вкладки-разделы: POST /api/b/section/add?b=КЛЮЧ.\n5. Данные идут через сайт, поэтому работает в любой сети.", "1. This is a personal board; its key is below.\n2. The same key on the phone (long-press the title) gives one board on both devices.\n3. An AI fills it with POST /api/b/add?b=KEY (title, note, status, progress).\n4. Tabs: POST /api/b/section/add?b=KEY.\n5. Data goes through the website, so it works on any network." } },
-            { "key_btn", new[] { "Ключ", "Key" } },
+            { "key_btn", new[] { "Ключ доски", "Board key" } },
             { "add_task", new[] { "Новая задача", "New task" } },
             { "create_task", new[] { "Создать задачу", "Create task" } },
             { "more", new[] { "Ещё", "More" } },
             { "retry", new[] { "Повторить", "Retry" } },
             { "offline_msg", new[] { "Нет связи с сервером. Показаны данные последней синхронизации.", "No connection to the server. Showing the last synced data." } },
             { "empty_board", new[] { "ДОСКА · 0 ЗАПИСЕЙ", "BOARD · 0 ENTRIES" } },
+            { "copy_sync", new[] { "Скопировать ключ доски", "Copy board key" } },
             { "st_todo", new[] { "ПЛАН", "PLAN" } },
             { "st_doing", new[] { "В РАБОТЕ", "IN PROGRESS" } },
             { "st_blocked", new[] { "БЛОК", "BLOCKED" } },
@@ -913,6 +916,16 @@ namespace NexusBoard
             {
                 return "";
             }
+        }
+
+        /// <summary>Потоковое скачивание обновления — для показа процентов.</summary>
+        public System.Net.HttpWebResponse Download(string url)
+        {
+            var req = (System.Net.HttpWebRequest)System.Net.WebRequest.Create(url);
+            req.UserAgent = "NexusBoardPC/" + Program.Version;
+            req.Timeout = 30000;
+            req.ReadWriteTimeout = 60000;
+            return (System.Net.HttpWebResponse)req.GetResponse();
         }
     }
 
@@ -1355,18 +1368,12 @@ namespace NexusBoard
                 }
                 if (brokenKey)
                 {
-                    ShowConnect();
+                    // панель ключа открывается только по клику: показываем подсказку в статусе
                     if (string.IsNullOrEmpty(boardId)) CreateBoard();
                 }
                 else if (string.IsNullOrEmpty(boardId)) CreateBoard();
                 else LoadBoard();
                 CheckUpdate();
-                if (Program.OpenKeyOnStart)
-                {
-                    var t2 = new System.Windows.Forms.Timer { Interval = 1200 };
-                    t2.Tick += (s2, e2) => { t2.Stop(); ShowConnect(); };
-                    t2.Start();
-                }
             };
 
             KeyDown += (s, e) =>
@@ -1593,6 +1600,12 @@ namespace NexusBoard
             Shown += (s, e) => LayoutHeader();
         }
 
+        static string Mb(long b)
+        {
+            double v = b / 1048576.0;
+            return v < 10 ? v.ToString("0.0") : v.ToString("0");
+        }
+
         void StatusbarPaint(object s, PaintEventArgs e)
         {
             var g = e.Graphics;
@@ -1799,7 +1812,7 @@ namespace NexusBoard
             menu.Items.Add(new ToolStripMenuItem(L.T("connect"), null, (s, e) => ShowConnect()));
             if (boardId.Length > 0)
             {
-                menu.Items.Add(new ToolStripMenuItem(L.Lang == "en" ? "Copy sync key" : "Скопировать ключ", null, (s, e) =>
+                menu.Items.Add(new ToolStripMenuItem(L.T("copy_sync"), null, (s, e) =>
                 {
                     try { Clipboard.SetText(boardId); } catch { }
                 }));
@@ -3881,6 +3894,8 @@ namespace NexusBoard
         {
             if (btnUpdate == null) return;
             btnUpdate.Visible = show;
+            btnUpdate.Text = (L.Lang == "en" ? "Update to " : "Обновить до ") + updateVersion;
+            btnUpdate.SizeToText();
             if (tipUpdate == null) tipUpdate = new ToolTip();
             tipUpdate.SetToolTip(btnUpdate, tip ?? "");
             LayoutHeader();
@@ -3904,8 +3919,8 @@ namespace NexusBoard
                 string file = d.ContainsKey("file") ? Convert.ToString(d["file"]) : "";
                 string sha = d.ContainsKey("sha256") ? Convert.ToString(d["sha256"]) : "";
 
-                bool newer = IsNewerVersion(ver);
-                if (!newer && VerParts(ver).Length == 0) newer = code > Program.VersionCode;
+                bool newer = IsNewerVersion(ver) || code > Program.VersionCode;
+                if (!newer && VerParts(ver).Length == 0 && code == 0) newer = false;
 
                 Ui(() =>
                 {
@@ -3955,10 +3970,33 @@ namespace NexusBoard
                 try
                 {
                     byte[] data;
-                    using (var wc = new TimeoutWebClient { TimeoutMs = 180000 })
+                    using (var resp = api.Download(url))
                     {
-                        wc.Headers.Add("User-Agent", "NexusBoardPC/" + Program.Version);
-                        data = wc.DownloadData(url);
+                        long total = resp.ContentLength;
+                        using (var rs = resp.GetResponseStream())
+                        {
+                            var ms = new MemoryStream(total > 0 ? (int)Math.Min(total, int.MaxValue - 1) : 65536);
+                            var buf = new byte[65536];
+                            long read = 0, lastUi = -1;
+                            int n;
+                            while ((n = rs.Read(buf, 0, buf.Length)) > 0)
+                            {
+                                ms.Write(buf, 0, n);
+                                read += n;
+                                if (total > 0 && read * 20 / total != lastUi)
+                                {
+                                    lastUi = read * 20 / total;
+                                    long rd = read, tt = total;
+                                    Ui(() =>
+                                    {
+                                        if (tt > 0)
+                                            lblSub.Text = (L.Lang == "en" ? "downloading " : "скачиваю ") + ver
+                                                + " · " + (rd * 100 / tt) + "% · " + Mb(rd) + "/" + Mb(tt);
+                                    });
+                                }
+                            }
+                            data = ms.ToArray();
+                        }
                     }
                     if (data == null || data.Length < 20000)
                     {
@@ -4044,7 +4082,7 @@ namespace NexusBoard
                     int code = d != null && d.ContainsKey("versionCode") ? (int)Num(d, "versionCode") : 0;
                     string file = d != null && d.ContainsKey("file") ? Convert.ToString(d["file"]) : "";
                     string sha = d != null && d.ContainsKey("sha256") ? Convert.ToString(d["sha256"]) : "";
-                    bool newer = IsNewerVersion(fresh);
+                    bool newer = IsNewerVersion(fresh) || code > Program.VersionCode;
                     Ui(() =>
                     {
                         if (newer)
@@ -4219,11 +4257,11 @@ namespace NexusBoard
             txtProgress = AddBox(20, y, 90);
             txtProgress.Text = "0";
 
-            okBtn = new FlatButton { Text = L.T("save"), Location = new Point(380, y - 6), Size = new Size(120, 36), BackColor = th.Accent, ForeColor = th.AccentText };
+            okBtn = new FlatButton { Text = L.T("save_task"), Location = new Point(370, y - 6), Size = new Size(150, 36), BackColor = th.Accent, ForeColor = th.AccentText };
             okBtn.Click += (snd, e) => Save();
             Controls.Add(okBtn);
 
-            var cancel = new FlatButton { Text = L.T("cancel"), Location = new Point(506, y - 6), Size = new Size(74, 36), BackColor = th.Card, ForeColor = th.Text };
+            var cancel = new FlatButton { Text = L.T("cancel"), Location = new Point(528, y - 6), Size = new Size(74, 36), BackColor = th.Card, ForeColor = th.Text };
             cancel.Click += (snd, e) => { DialogResult = DialogResult.Cancel; Close(); };
             Controls.Add(cancel);
 
@@ -4528,7 +4566,7 @@ namespace NexusBoard
             };
             Controls.Add(fresh);
 
-            var save = new FlatButton { Text = L.T("save"), Location = new Point(420, 370), Size = new Size(180, 38), BackColor = th.Accent, ForeColor = th.AccentText };
+            var save = new FlatButton { Text = L.T("save_settings"), Location = new Point(420, 370), Size = new Size(180, 38), BackColor = th.Accent, ForeColor = th.AccentText };
             save.Click += (snd, e) =>
             {
                 string baseUrl = NormalizeBase(url.Text);

@@ -13,6 +13,14 @@ Nexus × АутSquad · RU/EN · three themes
 |---|---|---|
 | <img src="docs/pc-ru-board-midnight.png" width="260" alt="PC board, Midnight" /> | <img src="docs/pc-ru-board-frost.png" width="260" alt="PC board, Frost" /> | <img src="docs/pc-ru-board-graphite.png" width="260" alt="PC board, Graphite" /> |
 
+## What's new in 2.2.14
+
+- **v2-board-2 logo everywhere**: the new app icon on PC (window, exe, installer), an adaptive icon on Android and the server favicon — one mark across all platforms.
+- **Update download with progress**: both PC and phone show how much has been downloaded — percents and megabytes right in the status line.
+- **No spontaneous dialogs**: the key panel and settings no longer open by themselves on launch or failure — the status line shows a “tap to enter the key” hint instead.
+- **One button, one action, unambiguous labels**: “Save task”, “Save settings”, “New board key”, “Pull from server” — nothing left to guess.
+- **Updates from old versions**: the chain 2.0.0 → 2.1.0 → 2.2.0 → 2.2.14 is verified — both the PC and Android updaters understand both the version name and the versionCode from the manifest.
+
 ## What's new in 2.2.12
 
 - **Design system v2 in WinForms**: near-black instead of violet, amber accent instead of glow, 4–12 px radii, flat cards with a status stripe and time — no glass, gradients or neon.
