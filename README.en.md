@@ -13,6 +13,18 @@ Nexus × АутSquad · RU/EN · three themes
 |---|---|---|
 | <img src="docs/pc-ru-board-midnight.png" width="260" alt="PC board, Midnight" /> | <img src="docs/pc-ru-board-frost.png" width="260" alt="PC board, Frost" /> | <img src="docs/pc-ru-board-graphite.png" width="260" alt="PC board, Graphite" /> |
 
+## What's new in 2.2.15
+
+CLI and updater reliability release from the third audit:
+
+- **The CLI no longer swallows arguments.** A known flag after a value flag is no longer consumed as its value (`--add --mode night` is an explicit error instead of a task named “night”); the `--flag=value` form stays unambiguous for hyphenated values; the self-test coverage is extended.
+- **Configurable updater timeouts.** Separate limits in `settings.json`: 180 s for the response and 60 s for reading (`DownloadTimeoutSec` / `DownloadReadTimeoutSec`) — a slow connection no longer kills the update.
+- **Streaming download with checksum.** Updates download into a temporary `.part` file with a running SHA-256 count — the exe is no longer held in memory; installation happens only after verification, broken partial files are removed.
+- **exe backup before update.** The previous executable is copied to an APPDATA backup (last three kept); settings and the board are untouched.
+- **Economy background polling.** A minimized window polls the server once per 60 s instead of 10 s; an active window polls as before.
+
+PC 2.2.15 (versionCode 30) / Android 2.2.8 (versionCode 22).
+
 ## What's new in 2.2.14
 
 - **v2-board-2 logo everywhere**: the new app icon on PC (window, exe, installer), an adaptive icon on Android and the server favicon — one mark across all platforms.
