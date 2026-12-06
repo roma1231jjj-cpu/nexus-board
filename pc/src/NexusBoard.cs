@@ -593,6 +593,8 @@ namespace NexusBoard
         public string Lang = "ru";
         public string AutoUpdatedTo = "";
         public bool Fps = false;
+        public int DownloadTimeoutSec = 180;
+        public int DownloadReadTimeoutSec = 60;
 
         static string File_
         {
@@ -730,6 +732,8 @@ namespace NexusBoard
     {
         public string Base;
         public string Key = "";
+        public int DownloadTimeoutMs = 180000;
+        public int DownloadReadWriteTimeoutMs = 60000;
 
         public Api(string baseUrl)
         {
@@ -918,13 +922,15 @@ namespace NexusBoard
             }
         }
 
-        /// <summary>Потоковое скачивание обновления — для показа процентов.</summary>
+        /// <summary>Потоковое скачивание обновления — для показа процентов.
+        /// Таймауты раздельные и настраиваемые: до ответа (включая соединение)
+        /// и на одну операцию чтения — медленный сервер не рвёт загрузку.</summary>
         public System.Net.HttpWebResponse Download(string url)
         {
             var req = (System.Net.HttpWebRequest)System.Net.WebRequest.Create(url);
             req.UserAgent = "NexusBoardPC/" + Program.Version;
-            req.Timeout = 30000;
-            req.ReadWriteTimeout = 60000;
+            req.Timeout = Math.Max(10000, DownloadTimeoutMs);
+            req.ReadWriteTimeout = Math.Max(10000, DownloadReadWriteTimeoutMs);
             return (System.Net.HttpWebResponse)req.GetResponse();
         }
     }
