@@ -23,6 +23,36 @@ namespace NexusBoard
 {
     static class Program
     {
+        static bool BackupOldExe(string target)
+        {
+            if (string.IsNullOrEmpty(target) || !File.Exists(target)) return true;
+            string dir = System.IO.Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "NexusBoard", "backup");
+            Directory.CreateDirectory(dir);
+            string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
+            for (int n = 1; n < 100; n++)
+            {
+                string candidate = System.IO.Path.Combine(dir, "NexusBoard-" + stamp + (n > 1 ? "-" + n : "") + ".exe");
+                try
+                {
+                    File.Copy(target, candidate, false);
+                    break;
+                }
+                catch (System.IO.IOException)
+                {
+                    return false;
+                }
+            }
+            var stale = Directory.GetFiles(dir, "NexusBoard-*.exe")
+                .OrderByDescending(f => File.GetLastWriteTimeUtc(f))
+                .Skip(3);
+            foreach (var f in stale)
+            {
+                try { File.Delete(f); } catch { }
+            }
+            return true;
+        }
+
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         internal static extern bool SetForegroundWindow(IntPtr hWnd);
 
@@ -80,8 +110,13 @@ namespace NexusBoard
                     string target = args[1];
                     string self = Application.ExecutablePath;
                     bool copied = false;
+                    bool backed = false;
                     for (int i = 0; i < 40; i++)
                     {
+                        if (!backed)
+                        {
+                            try { backed = BackupOldExe(target); } catch { }
+                        }
                         try
                         {
                             File.Copy(self, target, true);
