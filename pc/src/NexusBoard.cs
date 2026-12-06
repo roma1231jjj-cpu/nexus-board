@@ -1326,6 +1326,8 @@ namespace NexusBoard
             th = Theme.Get(settings.Theme);
             api = new Api(settings.Base);
             api.Key = settings.Key;
+            api.DownloadTimeoutMs = Math.Max(10, settings.DownloadTimeoutSec) * 1000;
+            api.DownloadReadWriteTimeoutMs = Math.Max(10, settings.DownloadReadTimeoutSec) * 1000;
             boardId = settings.Board;
             FpsTest = settings.Fps || Array.IndexOf(Environment.GetCommandLineArgs(), "--fps-test") >= 0;
 
@@ -3948,7 +3950,8 @@ namespace NexusBoard
             });
         }
 
-        /// <summary>Скачивание в память + сверка SHA-256. Установка — только после «Да» в диалоге.</summary>
+        /// <summary>Потоковое скачивание во временный файл с подсчётом SHA-256
+        /// по ходу. Установка — только после «Да» в диалоге и совпадения суммы.</summary>
         void AutoInstallUpdate()
         {
             string ver = updateVersion, file = updateFile, sha = updateSha;
@@ -3972,47 +3975,51 @@ namespace NexusBoard
             ThreadPool.QueueUserWorkItem(_ =>
             {
                 string tmp = Path.Combine(Path.GetTempPath(), "NexusBoard-" + ver + ".exe");
+                string part = tmp + ".part";
                 string error = "";
                 try
                 {
-                    byte[] data;
+                    try { if (File.Exists(part)) File.Delete(part); } catch { }
+                    long total = 0, read = 0, lastUi = -1;
+                    string got;
                     using (var resp = api.Download(url))
+                    using (var rs = resp.GetResponseStream())
+                    using (var outFs = new FileStream(part, FileMode.Create, FileAccess.Write, FileShare.None))
+                    using (var sha256 = System.Security.Cryptography.SHA256.Create())
                     {
-                        long total = resp.ContentLength;
-                        using (var rs = resp.GetResponseStream())
+                        total = resp.ContentLength;
+                        var buf = new byte[65536];
+                        int n;
+                        while ((n = rs.Read(buf, 0, buf.Length)) > 0)
                         {
-                            var ms = new MemoryStream(total > 0 ? (int)Math.Min(total, int.MaxValue - 1) : 65536);
-                            var buf = new byte[65536];
-                            long read = 0, lastUi = -1;
-                            int n;
-                            while ((n = rs.Read(buf, 0, buf.Length)) > 0)
+                            outFs.Write(buf, 0, n);
+                            sha256.TransformBlock(buf, 0, n, null, 0);
+                            read += n;
+                            if (total > 0 && read * 20 / total != lastUi)
                             {
-                                ms.Write(buf, 0, n);
-                                read += n;
-                                if (total > 0 && read * 20 / total != lastUi)
+                                lastUi = read * 20 / total;
+                                long rd = read, tt = total;
+                                Ui(() =>
                                 {
-                                    lastUi = read * 20 / total;
-                                    long rd = read, tt = total;
-                                    Ui(() =>
-                                    {
-                                        if (tt > 0)
-                                            lblSub.Text = (L.Lang == "en" ? "downloading " : "скачиваю ") + ver
-                                                + " · " + (rd * 100 / tt) + "% · " + Mb(rd) + "/" + Mb(tt);
-                                    });
-                                }
+                                    if (tt > 0)
+                                        lblSub.Text = (L.Lang == "en" ? "downloading " : "скачиваю ") + ver
+                                            + " · " + (rd * 100 / tt) + "% · " + Mb(rd) + "/" + Mb(tt);
+                                });
                             }
-                            data = ms.ToArray();
                         }
+                        sha256.TransformFinalBlock(buf, 0, 0);
+                        got = BitConverter.ToString(sha256.Hash).Replace("-", "").ToLowerInvariant();
                     }
-                    if (data == null || data.Length < 20000)
+                    if (read < 20000)
                     {
                         error = L.Lang == "en" ? "downloaded file looks broken" : "скачался битый файл";
                     }
+                    else if (total > 0 && read != total)
+                    {
+                        error = L.Lang == "en" ? "download incomplete" : "файл скачан не полностью";
+                    }
                     else
                     {
-                        string got;
-                        using (var sha256 = System.Security.Cryptography.SHA256.Create())
-                            got = BitConverter.ToString(sha256.ComputeHash(data)).Replace("-", "").ToLowerInvariant();
                         string want = sha.Trim().ToLowerInvariant();
                         // строго 64 hex: короткий префикс из манифеста не должен
                         // пропускать поддельный exe
@@ -4026,7 +4033,7 @@ namespace NexusBoard
                         else
                         {
                             try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
-                            File.WriteAllBytes(tmp, data);
+                            File.Move(part, tmp);
                         }
                     }
                 }
@@ -4034,6 +4041,7 @@ namespace NexusBoard
 
                 if (!string.IsNullOrEmpty(error))
                 {
+                    try { if (File.Exists(part)) File.Delete(part); } catch { }
                     Ui(() =>
                     {
                         lblSub.Text = L.T("offline");
