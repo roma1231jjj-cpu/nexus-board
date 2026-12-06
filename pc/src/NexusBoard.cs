@@ -1391,7 +1391,7 @@ namespace NexusBoard
                 if (e.Control && e.Alt && e.KeyCode == Keys.S) OpenSettings();
             };
 
-            timer = new System.Windows.Forms.Timer { Interval = 10000 };
+            timer = new System.Windows.Forms.Timer { Interval = WindowState == FormWindowState.Minimized ? 60000 : 10000 };
             timer.Tick += (s, e) =>
             {
                 if (chatView) LoadChat(false);
@@ -1400,6 +1400,16 @@ namespace NexusBoard
                 else LoadBoard();
             };
             timer.Start();
+            Resize += (s, e) => ApplyPollInterval();
+        }
+
+        // Свёрнутое окно не должно дёргать сервер каждые 10 секунд:
+        // в фоне опрос раз в минуту, при активном окне — как было.
+        void ApplyPollInterval()
+        {
+            if (timer == null) return;
+            int want = WindowState == FormWindowState.Minimized ? 60000 : 10000;
+            if (timer.Interval != want) timer.Interval = want;
         }
 
         int boardBusy, chatBusy, trainBusy;
