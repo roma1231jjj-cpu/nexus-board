@@ -1202,9 +1202,23 @@ namespace NexusBoard.Cli
 
         static Dictionary<string, string> Parse(string[] args, out string cmd)
         {
+            string err;
+            return Parse(args, out cmd, out err);
+        }
+
+        static bool IsKnownFlag(string key)
+        {
+            return key != null && key.Length > 0
+                && (ValueFlags.Contains(key) || OptionalValueFlags.Contains(key)
+                    || SwitchFlags.Contains(key) || IsVerb(key));
+        }
+
+        static Dictionary<string, string> Parse(string[] args, out string cmd, out string parseError)
+        {
             var d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             var order = new List<string>();
             cmd = "";
+            parseError = null;
             for (int i = 0; i < args.Length; i++)
             {
                 string a = args[i];
@@ -1228,20 +1242,36 @@ namespace NexusBoard.Cli
                     {
                         d[key] = inline;
                     }
-                    else if (OptionalValueFlags.Contains(key)
-                        && i + 1 < args.Length && KeyOf(args[i + 1]) != null)
+                    else if (i + 1 < args.Length && IsKnownFlag(KeyOf(args[i + 1])))
                     {
-                        // Флагу с необязательным значением следующий флаг не
-                        // достаётся: --clear --json это clear без значения и
-                        // включённый JSON-режим, а не --json вместо аргумента.
-                        d[key] = "";
+                        // Следующий токен — известный флаг, значение пропущено:
+                        // --add --mode night не должно молча съесть --mode как текст.
+                        // Для необязательных значений это норма (--clear --json),
+                        // для обязательных — ошибка разбора; значение с дефисом
+                        // задаётся однозначно: --note=--done.
+                        if (OptionalValueFlags.Contains(key)) d[key] = "";
+                        else
+                        {
+                            parseError = "ERR флаг --" + key + " без значения: "
+                                + "используй --" + key + "=значение или передай значение после флага";
+                            return d;
+                        }
+                    }
+                    else if (i + 1 < args.Length)
+                    {
+                        // Значение может начинаться с дефиса, если это не известный
+                        // флаг: --start ---, --note -пункт.
+                        d[key] = args[++i];
                     }
                     else
                     {
-                        // Токен после флага-параметра — всегда его значение,
-                        // даже если он выглядит как флаг:
-                        // --note --done, --start ---, -пункт.
-                        d[key] = i + 1 < args.Length ? args[++i] : "";
+                        if (OptionalValueFlags.Contains(key)) d[key] = "";
+                        else
+                        {
+                            parseError = "ERR флаг --" + key + " без значения: "
+                                + "используй --" + key + "=значение";
+                            return d;
+                        }
                     }
                 }
                 else d[key] = "";
@@ -1409,8 +1439,9 @@ namespace NexusBoard.Cli
 
         static int RunCore(string[] args)
         {
-            string cmd;
-            var d = Parse(args, out cmd);
+            string cmd, parseError;
+            var d = Parse(args, out cmd, out parseError);
+            if (parseError != null) { Out(parseError); return 2; }
 
             bool forceLocal = d.ContainsKey("local") || d.ContainsKey("offline");
             bool remote = Remote.Enabled && !forceLocal;
@@ -1905,12 +1936,43 @@ namespace NexusBoard.Cli
             }
             try
             {
-                // Разбор аргументов: значение после value-флага — всегда значение.
-                string cmd;
-                var noteDone = Parse(new[] { "--note", "--done" }, out cmd);
+                // Разбор аргументов: пропущенное значение известного флага —
+                // явная ошибка, а не молчаливый неверный разбор.
+                string cmd, perr;
+                Parse(new[] { "--note", "--done" }, out cmd, out perr);
+                if (perr == null || !perr.Contains("--note"))
+                {
+                    Out("SELFTEST FAIL: --note --done должен быть ошибкой пропущенного значения");
+                    return 1;
+                }
+                Parse(new[] { "--add", "--mode", "night" }, out cmd, out perr);
+                if (perr == null || !perr.Contains("--add"))
+                {
+                    Out("SELFTEST FAIL: --add --mode night должен быть ошибкой пропущенного значения");
+                    return 1;
+                }
+                Parse(new[] { "--progress", "t1", "--to", "--json" }, out cmd, out perr);
+                if (perr == null || !perr.Contains("--to"))
+                {
+                    Out("SELFTEST FAIL: --to --json должен быть ошибкой пропущенного значения");
+                    return 1;
+                }
+                Parse(new[] { "--note" }, out cmd, out perr);
+                if (perr == null || !perr.Contains("--note"))
+                {
+                    Out("SELFTEST FAIL: --note без значения в конце должен быть ошибкой");
+                    return 1;
+                }
+                var noteUnknown = Parse(new[] { "--note", "--неизвестный" }, out cmd);
+                if (Get(noteUnknown, "note") != "--неизвестный")
+                {
+                    Out("SELFTEST FAIL: --note --неизвестный");
+                    return 1;
+                }
+                var noteDone = Parse(new[] { "--note=--done" }, out cmd);
                 if (Get(noteDone, "note") != "--done" || cmd != "note")
                 {
-                    Out("SELFTEST FAIL: --note --done");
+                    Out("SELFTEST FAIL: --note=--done");
                     return 1;
                 }
                 var startDash = Parse(new[] { "--start", "---" }, out cmd);
@@ -1931,8 +1993,7 @@ namespace NexusBoard.Cli
                     Out("SELFTEST FAIL: --note=--done");
                     return 1;
                 }
-                if (!ShouldRunAsCli(new[] { "--note=--done" })
-                        || !ShouldRunAsCli(new[] { "--note", "--done" }))
+                if (!ShouldRunAsCli(new[] { "--note=--done" }))
                 {
                     Out("SELFTEST FAIL: ShouldRunAsCli с --флаг=значение");
                     return 1;
@@ -2055,7 +2116,8 @@ namespace NexusBoard.Cli
                 "  --path            путь к tasks.json и активный источник данных",
                 "  --help, -h, --?   эта справка",
                 "  Флаг=значение: --note=--done не путается с командой --done.",
-                "  Токен сразу после value-флага — всегда его значение: --note --done, --start ---, -пункт.",
+                "  Значение с дефисом — только через =: --note --done это ошибка (значение пропущено),", 
+                "  а неизвестные после дефиса токены (--start ---, -пункт) остаются значениями.",
                 "",
                 "Хранилище: настройки Base + Key + Board есть → все команды идут на серверную доску",
                 "(та же, что в окне, на телефоне и на сайте). Локальный data/tasks.json — только с --local.",
@@ -2099,7 +2161,8 @@ namespace NexusBoard.Cli
                 "  --path            path to tasks.json and the active data source",
                 "  --help, -h, --?   this help",
                 "  --flag=value works too: --note=--done is not confused with the --done command.",
-                "  The token right after a value flag is always its value: --note --done, --start ---, -item.",
+                "  A hyphenated value needs the = form: --note --done is a missing-value error;",
+                "  unknown hyphen tokens (--start ---, -item) are still taken as values.",
                 "",
                 "Storage: when settings have Base + Key + Board, every command goes to the server board",
                 "(the same one the window, the phone and the site use). Local data/tasks.json — only with --local.",
