@@ -30,19 +30,15 @@ namespace NexusBoard
                 Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "NexusBoard", "backup");
             Directory.CreateDirectory(dir);
             string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
-            for (int n = 1; n < 100; n++)
+            bool copied = false;
+            for (int n = 1; n <= 100 && !copied; n++)
             {
                 string candidate = System.IO.Path.Combine(dir, "NexusBoard-" + stamp + (n > 1 ? "-" + n : "") + ".exe");
-                try
-                {
-                    File.Copy(target, candidate, false);
-                    break;
-                }
-                catch (System.IO.IOException)
-                {
-                    return false;
-                }
+                if (File.Exists(candidate)) continue;
+                try { File.Copy(target, candidate, false); copied = true; }
+                catch (System.IO.IOException) { }
             }
+            if (!copied) return false;
             var stale = Directory.GetFiles(dir, "NexusBoard-*.exe")
                 .OrderByDescending(f => File.GetLastWriteTimeUtc(f))
                 .Skip(3);
@@ -109,14 +105,20 @@ namespace NexusBoard
                 {
                     string target = args[1];
                     string self = Application.ExecutablePath;
+                    // Без резервной копии старого exe целевой файл не трогаем:
+                    // прерванное копирование не должно оставлять пользователя без рабочей программы.
+                    if (!BackupOldExe(target))
+                    {
+                        System.Windows.Forms.MessageBox.Show(
+                            "Не удалось создать резервную копию " + target +
+                            " — обновление отменено, установленная версия не тронута.",
+                            "Nexus Board", System.Windows.Forms.MessageBoxButtons.OK,
+                            System.Windows.Forms.MessageBoxIcon.Warning);
+                        return;
+                    }
                     bool copied = false;
-                    bool backed = false;
                     for (int i = 0; i < 40; i++)
                     {
-                        if (!backed)
-                        {
-                            try { backed = BackupOldExe(target); } catch { }
-                        }
                         try
                         {
                             File.Copy(self, target, true);
@@ -131,7 +133,9 @@ namespace NexusBoard
                     if (!copied)
                     {
                         System.Windows.Forms.MessageBox.Show(
-                            "Не удалось заменить " + target + ", обновление не установлено.",
+                            "Не удалось заменить " + target + ", обновление не установлено." +
+                            (File.Exists(target) ? "" : " Резервная копия сохранена в " +
+                             System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "NexusBoard", "backup") + "."),
                             "Nexus Board", System.Windows.Forms.MessageBoxButtons.OK,
                             System.Windows.Forms.MessageBoxIcon.Warning);
                         return;
@@ -3995,36 +3999,57 @@ namespace NexusBoard
             });
         }
 
+        // Защита от двойной загрузки: два клика подряд не качают один и тот же .part
+        static int UpdateDownloading;
+
         /// <summary>Потоковое скачивание во временный файл с подсчётом SHA-256
         /// по ходу. Установка — только после «Да» в диалоге и совпадения суммы.</summary>
         void AutoInstallUpdate()
         {
             string ver = updateVersion, file = updateFile, sha = updateSha;
-            string baseUrl = (settings.Base ?? "").TrimEnd('/');
             if (string.IsNullOrEmpty(ver)) return;
+            if (Interlocked.CompareExchange(ref UpdateDownloading, 1, 0) != 0)
+            {
+                lblSub.Text = L.Lang == "en" ? "update is already downloading…" : "обновление уже скачивается…";
+                return;
+            }
+            btnUpdate.Enabled = false;
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                try { DoDownloadUpdate(ver, file, sha); }
+                finally
+                {
+                    Interlocked.Exchange(ref UpdateDownloading, 0);
+                    Ui(() => { if (btnUpdate != null) btnUpdate.Enabled = true; });
+                }
+            });
+        }
+
+        void DoDownloadUpdate(string ver, string file, string sha)
+        {
+            string baseUrl = (settings.Base ?? "").TrimEnd('/');
             if (string.IsNullOrEmpty((sha ?? "").Trim()))
             {
-                MessageBox.Show(this,
+                Ui(() => MessageBox.Show(this,
                     L.Lang == "en"
                         ? "The manifest has no checksum — refusing to install the update."
                         : "В манифесте нет контрольной суммы — не ставлю обновление.",
-                    "Nexus Board", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    "Nexus Board", MessageBoxButtons.OK, MessageBoxIcon.Warning));
                 return;
             }
             if (string.IsNullOrEmpty(file)) file = "pc/NexusBoard.exe";
             string url = baseUrl + "/app/" + file.TrimStart('/');
 
-            SetUpdateAvailable(true, L.T("update") + " " + ver);
-            lblSub.Text = (L.Lang == "en" ? "downloading " : "скачиваю ") + ver + "…";
+            Ui(() => SetUpdateAvailable(true, L.T("update") + " " + ver));
+            Ui(() => lblSub.Text = (L.Lang == "en" ? "downloading " : "скачиваю ") + ver + "…");
 
-            ThreadPool.QueueUserWorkItem(_ =>
-            {
-                string tmp = Path.Combine(Path.GetTempPath(), "NexusBoard-" + ver + ".exe");
+            // уникальное имя: две параллельные загрузки не делят один .part
+            string tmp = Path.Combine(Path.GetTempPath(), "NexusBoard-" + ver + "-"
+                + Guid.NewGuid().ToString("N").Substring(0, 8) + ".exe");
                 string part = tmp + ".part";
                 string error = "";
                 try
                 {
-                    try { if (File.Exists(part)) File.Delete(part); } catch { }
                     long total = 0, read = 0, lastUi = -1;
                     string got;
                     using (var resp = api.Download(url))
@@ -4094,8 +4119,7 @@ namespace NexusBoard
                     });
                     return;
                 }
-                Ui(() => AskInstall(tmp, ver));
-            });
+            Ui(() => AskInstall(tmp, ver));
         }
 
         void AskInstall(string file, string ver)
