@@ -13,6 +13,16 @@ Nexus × АутSquad · RU/EN · three themes
 |---|---|---|
 | <img src="docs/pc-ru-board-midnight.png" width="260" alt="PC board, Midnight" /> | <img src="docs/pc-ru-board-frost.png" width="260" alt="PC board, Frost" /> | <img src="docs/pc-ru-board-graphite.png" width="260" alt="PC board, Graphite" /> |
 
+## What's new in 2.2.16
+
+Updater and CLI refinements from the audit:
+
+- **`--clear` no longer deletes on a typo.** The cleanup scope accepts only an empty value (closed done and dropped), `done`, or `all`; `--clear --bogus` is an explicit error and nothing is deleted, locally or on the server; the server's `/api/b/clear` requires an explicit `scope=all`.
+- **No exe replacement without a backup.** The previous executable is backed up before the replacement loop; if the backup cannot be created, the update is cancelled and the installed version stays intact. Backup name collisions are handled (suffix probing, last three kept).
+- **No double download.** Starting an update while one is already downloading shows “already downloading”, the update button is disabled, and each attempt writes to its own unique `.part` file.
+
+PC 2.2.16 (versionCode 31) / Android 2.2.8 (versionCode 22).
+
 ## What's new in 2.2.15
 
 CLI and updater reliability release from the third audit:
@@ -23,7 +33,6 @@ CLI and updater reliability release from the third audit:
 - **exe backup before update.** The previous executable is copied to an APPDATA backup (last three kept); settings and the board are untouched.
 - **Economy background polling.** A minimized window polls the server once per 60 s instead of 10 s; an active window polls as before.
 
-PC 2.2.15 (versionCode 30) / Android 2.2.8 (versionCode 22).
 
 ## What's new in 2.2.14
 
