@@ -658,7 +658,7 @@ namespace NexusBoard.Cli
 
         public static void Clear()
         {
-            Call("/api/b/clear", "{}", null);
+            Call("/api/b/clear", Ser(new Dictionary<string, object> { { "scope", "all" } }), null);
         }
 
         public static List<Dictionary<string, object>> Sections()
@@ -1282,6 +1282,19 @@ namespace NexusBoard.Cli
             return d;
         }
 
+        public static bool IsClearScopeAllowed(string scope)
+        {
+            return scope == "" || scope == "done" || scope == "all";
+        }
+
+        static int ApplyClear(Board b, string scope)
+        {
+            int before = b.Tasks.Count;
+            if (scope == "all") b.Tasks.Clear();
+            else b.Tasks.RemoveAll(t => t.Status == "done" || t.Status == "dropped");
+            return before - b.Tasks.Count;
+        }
+
         static string Get(Dictionary<string, string> d, string key)
         {
             string v;
@@ -1699,14 +1712,13 @@ namespace NexusBoard.Cli
                 case "clear":
                     {
                         string scope = Get(d, "clear");
-                        if (remote) return RemoteClearCmd(scope);
-                        int n = Store.Mutate(b =>
+                        if (!IsClearScopeAllowed(scope))
                         {
-                            int before = b.Tasks.Count;
-                            if (scope == "all") b.Tasks.Clear();
-                            else b.Tasks.RemoveAll(t => t.Status == "done" || t.Status == "dropped");
-                            return before - b.Tasks.Count;
-                        });
+                            Out("ERR --clear принимает только done или all (без значения = убрать закрытые); значение '" + scope + "' не распознано — задачи не удалялись");
+                            return 1;
+                        }
+                        if (remote) return RemoteClearCmd(scope);
+                        int n = Store.Mutate(b => ApplyClear(b, scope));
                         Store.Log("clear", Lang.T("log.cleared") + " " + n);
                         Out("OK удалено " + n);
                         return 0;
@@ -1781,6 +1793,11 @@ namespace NexusBoard.Cli
 
         static int RemoteClearCmd(string scope)
         {
+            if (!IsClearScopeAllowed(scope))
+            {
+                Out("ERR --clear принимает только done или all (без значения = убрать закрытые); значение '" + scope + "' не распознано — задачи не удалялись");
+                return 1;
+            }
             try
             {
                 var items = Remote.Items();
@@ -2016,6 +2033,39 @@ namespace NexusBoard.Cli
                     Out("SELFTEST FAIL: --clear без значения");
                     return 1;
                 }
+                var clearBogus = Parse(new[] { "--clear", "--bogus" }, out cmd);
+                if (Get(clearBogus, "clear") != "--bogus" || cmd != "clear")
+                {
+                    Out("SELFTEST FAIL: --clear --bogus должен разбираться как опечатка, а не область");
+                    return 1;
+                }
+                if (IsClearScopeAllowed("--bogus") || IsClearScopeAllowed("drop") || IsClearScopeAllowed("все")
+                    || IsClearScopeAllowed(" Done") || !IsClearScopeAllowed("") || !IsClearScopeAllowed("done")
+                    || !IsClearScopeAllowed("all"))
+                {
+                    Out("SELFTEST FAIL: допустимые области --clear");
+                    return 1;
+                }
+                if (Cli.Run(new[] { "--clear", "--bogus" }) != 1)
+                {
+                    Out("SELFTEST FAIL: --clear --bogus должен быть ошибкой без удаления задач");
+                    return 1;
+                }
+                var clearBoard = new Board();
+                clearBoard.Tasks.Add(new TaskItem { Id = "c1", Status = "done" });
+                clearBoard.Tasks.Add(new TaskItem { Id = "c2", Status = "dropped" });
+                clearBoard.Tasks.Add(new TaskItem { Id = "c3", Status = "doing" });
+                if (ApplyClear(clearBoard, "done") != 2 || clearBoard.Tasks.Count != 1
+                    || clearBoard.Tasks[0].Id != "c3")
+                {
+                    Out("SELFTEST FAIL: ApplyClear done");
+                    return 1;
+                }
+                if (ApplyClear(clearBoard, "all") != 1 || clearBoard.Tasks.Count != 0)
+                {
+                    Out("SELFTEST FAIL: ApplyClear all");
+                    return 1;
+                }
 
                 string file = Path.Combine(dir, "tasks.json");
                 var b = new Board();
@@ -2116,7 +2166,7 @@ namespace NexusBoard.Cli
                 "  --path            путь к tasks.json и активный источник данных",
                 "  --help, -h, --?   эта справка",
                 "  Флаг=значение: --note=--done не путается с командой --done.",
-                "  Значение с дефисом — только через =: --note --done это ошибка (значение пропущено),", 
+                "  Значение с дефисом — только через =: --note --done это ошибка (значение пропущено),",
                 "  а неизвестные после дефиса токены (--start ---, -пункт) остаются значениями.",
                 "",
                 "Хранилище: настройки Base + Key + Board есть → все команды идут на серверную доску",

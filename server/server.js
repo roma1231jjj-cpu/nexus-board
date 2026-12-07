@@ -1403,6 +1403,9 @@ function handle(req, res) {
           }
 
           if (url === "/api/b/clear") {
+            if (!payload || payload.scope !== "all") {
+              return json(res, 400, { ok: false, error: "scope 'all' required" });
+            }
             data.tasks = [];
             if (!trySave(res, data)) return;
             return json(res, 200, { ok: true, tasks: 0 });
