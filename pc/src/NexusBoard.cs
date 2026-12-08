@@ -739,6 +739,7 @@ namespace NexusBoard
             { "offline_msg", new[] { "Нет связи с сервером. Показаны данные последней синхронизации.", "No connection to the server. Showing the last synced data." } },
             { "empty_board", new[] { "ДОСКА · 0 ЗАПИСЕЙ", "BOARD · 0 ENTRIES" } },
             { "copy_sync", new[] { "Скопировать ключ доски", "Copy board key" } },
+            { "copy_nexus", new[] { "Скопировать ключ Nexus", "Copy Nexus key" } },
             { "st_todo", new[] { "ПЛАН", "PLAN" } },
             { "st_doing", new[] { "В РАБОТЕ", "IN PROGRESS" } },
             { "st_blocked", new[] { "БЛОК", "BLOCKED" } },
@@ -1872,6 +1873,13 @@ namespace NexusBoard
                 menu.Items.Add(new ToolStripMenuItem(L.T("copy_sync"), null, (s, e) =>
                 {
                     try { Clipboard.SetText(boardId); } catch { }
+                }));
+            }
+            if (!string.IsNullOrEmpty(settings.Key))
+            {
+                menu.Items.Add(new ToolStripMenuItem(L.T("copy_nexus"), null, (s, e) =>
+                {
+                    try { Clipboard.SetText(settings.Key); } catch { }
                 }));
             }
         }
