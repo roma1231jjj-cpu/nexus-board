@@ -36,7 +36,8 @@
     <string name="apply_key">Connect</string>
     <string name="connect_hint">A board key is 16 characters. Type it in groups of four: 7140-A973-CFE1-946D — or paste the key from another device. Works both ways: phone to PC and PC to phone.</string>
     <string name="code_example">e.g. 7140-A973-CFE1-946D</string>
-    <string name="key_bad">A key must be 16 characters (0-9, a-f)</string>
+    <string name="key_bad">Not a key: a board code is 16 hex characters, an access key is 8+</string>
+    <string name="key_applied">Key applied</string>
     <string name="key_empty_clip">Clipboard is empty</string>
     <string name="key_copied">Key copied</string>
     <string name="close">Close</string>

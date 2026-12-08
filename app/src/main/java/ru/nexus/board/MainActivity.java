@@ -654,30 +654,10 @@ public class MainActivity extends AppCompatActivity implements BoardAdapter.List
         });
         showCode.run();
 
-        TextView paste = new TextView(this);
-        paste.setText(getString(R.string.paste_key));
-        paste.setTextSize(13f);
-        paste.setGravity(Gravity.CENTER);
-        paste.setPadding(dp(14), dp(10), dp(14), dp(10));
-        paste.setBackgroundResource(R.drawable.nx_chip);
-        paste.setTextColor(NxBackdrop.color(this, R.attr.nxText));
         LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         plp.topMargin = dp(10);
-        box.addView(paste, plp);
-        paste.setOnClickListener(v -> {
-            ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-            if (cm == null || !cm.hasPrimaryClip() || cm.getPrimaryClip() == null
-                    || cm.getPrimaryClip().getItemCount() == 0) {
-                toast(R.string.key_empty_clip);
-                return;
-            }
-            CharSequence raw = cm.getPrimaryClip().getItemAt(0).coerceToText(this);
-            // Keep the whole link: applyKey() reads both b= and k= from it.
-            input.setText(String.valueOf(raw).trim());
-            input.setSelection(input.getText().length());
-            if (input.getText().length() > 0) input.setSelection(input.getText().length());
-        });
+        box.addView(pasteChip(input), plp);
 
         AlertDialog dlg = new AlertDialog.Builder(this)
                 .setTitle(R.string.connect_title)
@@ -704,6 +684,30 @@ public class MainActivity extends AppCompatActivity implements BoardAdapter.List
             });
         });
         showSafe(dlg);
+    }
+
+    /** Чип «Вставить из буфера»: один на все диалоги с ключом. */
+    private TextView pasteChip(final EditText input) {
+        TextView paste = new TextView(this);
+        paste.setText(getString(R.string.paste_key));
+        paste.setTextSize(13f);
+        paste.setGravity(Gravity.CENTER);
+        paste.setPadding(dp(14), dp(10), dp(14), dp(10));
+        paste.setBackgroundResource(R.drawable.nx_chip);
+        paste.setTextColor(NxBackdrop.color(this, R.attr.nxText));
+        paste.setOnClickListener(v -> {
+            ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            if (cm == null || !cm.hasPrimaryClip() || cm.getPrimaryClip() == null
+                    || cm.getPrimaryClip().getItemCount() == 0) {
+                toast(R.string.key_empty_clip);
+                return;
+            }
+            CharSequence raw = cm.getPrimaryClip().getItemAt(0).coerceToText(this);
+            // Keep the whole link: applyKey() reads both b= and k= from it.
+            input.setText(String.valueOf(raw).trim());
+            if (input.getText().length() > 0) input.setSelection(input.getText().length());
+        });
+        return paste;
     }
 
     private static String cleanKey(String raw) {
@@ -787,26 +791,36 @@ public class MainActivity extends AppCompatActivity implements BoardAdapter.List
             load();
             return true;
         }
-        String single = cleanKey(v);
+        String single = v.replaceAll("[\\s\\-]+", "").toLowerCase(Locale.ROOT);
         if (single.isEmpty()) {
             newBoard();
             return true;
         }
-        if (single.length() != 16) {
-            toast(R.string.key_bad);
-            return false;
+        if (Prefs.validBoardId(single)) {
+            if (!single.equals(prefs.boardId())) {
+                // Changing the board by id: the old key would reach another
+                // board and enable owner mode there.
+                prefs.key("");
+                prefs.personal(false);
+            }
+            prefs.boardId(single);
+            resetBoardState();
+            toast(R.string.key_ok);
+            load();
+            return true;
         }
-        if (!single.equals(prefs.boardId())) {
-            // Changing the board by id: the old key would reach another
-            // board and enable owner mode there.
-            prefs.key("");
+        // Не код доски: пробуем как ключ доступа (8–64 hex). Он же нужен
+        // экрану «нет доступа», ключ Nexus с ПК выглядит так же.
+        if (single.matches("^([0-9a-f]{8,64})$") && Prefs.validKey(single)) {
+            prefs.key(single);
             prefs.personal(false);
+            resetBoardState();
+            toast(R.string.key_applied);
+            load();
+            return true;
         }
-        prefs.boardId(single);
-        resetBoardState();
-        toast(R.string.key_ok);
-        load();
-        return true;
+        toast(R.string.key_bad);
+        return false;
     }
 
     private void newBoard() {
@@ -916,6 +930,10 @@ public class MainActivity extends AppCompatActivity implements BoardAdapter.List
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         lp.topMargin = dp(10);
         box.addView(input, lp);
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        plp.topMargin = dp(10);
+        box.addView(pasteChip(input), plp);
 
         AlertDialog d = new AlertDialog.Builder(this)
                 .setTitle(R.string.key_title)
@@ -930,9 +948,9 @@ public class MainActivity extends AppCompatActivity implements BoardAdapter.List
                 toast(R.string.key_need);
                 return;
             }
-            prefs.key(k);
-            d.dismiss();
-            load();
+            // Единая точка применения: нормализация, валидация, мгновенный
+            // re-poll — как в диалоге подключения.
+            if (applyKey(k)) d.dismiss();
         }));
         showSafe(d);
     }
