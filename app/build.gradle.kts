@@ -30,8 +30,8 @@ android {
         applicationId = "ru.nexus.board"
         minSdk = 24
         targetSdk = 34
-        versionCode = 22
-        versionName = "2.2.8"
+        versionCode = 23
+        versionName = "2.2.9"
         buildFeatures { buildConfig = true }
     }
 
