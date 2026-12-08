@@ -117,7 +117,9 @@ curl -X POST "https://board.nexus-your-heper.ru/api/b/add?b=<id>" \
 curl -X POST "https://board.nexus-your-heper.ru/api/b/update?b=<id>" -d '{"id":"<taskId>","progress":60}'
 curl "https://board.nexus-your-heper.ru/api/b/tasks?b=<id>"
 curl "https://board.nexus-your-heper.ru/api/b/section?b=<id>"
-curl -X POST "https://board.nexus-your-heper.ru/api/b/clear?b=<id>"
+curl -X POST "https://board.nexus-your-heper.ru/api/b/clear?b=<id>" \
+  -H "Content-Type: application/json" \
+  -d '{"scope":"all"}'
 ```
 
 `status`: `todo` · `doing` · `blocked` · `done`. `mode`: `auto` · `task` · `night` · `idle`. `progress`: 0–100. Limits: 200 tasks and 20 sections per board.

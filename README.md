@@ -126,7 +126,9 @@ curl -X POST "https://board.nexus-your-heper.ru/api/b/add?b=<id>" \
 curl -X POST "https://board.nexus-your-heper.ru/api/b/update?b=<id>" -d '{"id":"<taskId>","progress":60}'
 curl "https://board.nexus-your-heper.ru/api/b/tasks?b=<id>"
 curl "https://board.nexus-your-heper.ru/api/b/section?b=<id>"
-curl -X POST "https://board.nexus-your-heper.ru/api/b/clear?b=<id>"
+curl -X POST "https://board.nexus-your-heper.ru/api/b/clear?b=<id>" \
+  -H "Content-Type: application/json" \
+  -d '{"scope":"all"}'
 ```
 
 `status`: `todo` · `doing` · `blocked` · `done`. `mode`: `auto` · `task` · `night` · `idle`. `progress`: 0–100. Лимиты: 200 задач и 20 разделов на доску.
@@ -217,7 +219,9 @@ curl -X POST "https://board.nexus-your-heper.ru/api/b/add?b=<id>" \
 curl -X POST "https://board.nexus-your-heper.ru/api/b/update?b=<id>" -d '{"id":"<taskId>","progress":60}'
 curl "https://board.nexus-your-heper.ru/api/b/tasks?b=<id>"
 curl "https://board.nexus-your-heper.ru/api/b/section?b=<id>"
-curl -X POST "https://board.nexus-your-heper.ru/api/b/clear?b=<id>"
+curl -X POST "https://board.nexus-your-heper.ru/api/b/clear?b=<id>" \
+  -H "Content-Type: application/json" \
+  -d '{"scope":"all"}'
 ```
 
 `status`: `todo` · `doing` · `blocked` · `done`. `mode`: `auto` · `task` · `night` · `idle`. `progress`: 0–100. Limits: 200 tasks and 20 sections per board. The key is the whole authorisation: whoever knows it sees the board — keep it private and do not commit it to git. Nothing else about the user is stored, no tracking, only tasks and sections are served.
