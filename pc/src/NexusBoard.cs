@@ -15,9 +15,9 @@ using System.Web.Script.Serialization;
 [assembly: System.Reflection.AssemblyTitle("Nexus Board")]
 [assembly: System.Reflection.AssemblyProduct("Nexus Board")]
 [assembly: System.Reflection.AssemblyCompany("Nexus x AutSquad")]
-[assembly: System.Reflection.AssemblyFileVersion("2.2.17")]
-[assembly: System.Reflection.AssemblyVersion("2.2.17")]
-[assembly: System.Reflection.AssemblyInformationalVersion("2.2.17")]
+[assembly: System.Reflection.AssemblyFileVersion("2.2.18")]
+[assembly: System.Reflection.AssemblyVersion("2.2.18")]
+[assembly: System.Reflection.AssemblyInformationalVersion("2.2.18")]
 
 namespace NexusBoard
 {
@@ -55,9 +55,9 @@ namespace NexusBoard
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         static extern bool PrintWindow(IntPtr hWnd, IntPtr hdc, uint flags);
 
-        public const string Version = "2.2.17";
+        public const string Version = "2.2.18";
         // 2.2.7 = 23, 2.2.8 = 24 (server/app/pc/latest.json объявляет код рядом с версией).
-        public const int VersionCode = 32;
+        public const int VersionCode = 33;
         public static bool OpenKeyOnStart = false;
         public const string UpdateArg = "/update";
 
@@ -4009,6 +4009,9 @@ namespace NexusBoard
 
         // Защита от двойной загрузки: два клика подряд не качают один и тот же .part
         static int UpdateDownloading;
+        // хук отмены активной загрузки: окно закрылось/пользователь отказался —
+        // download-цикл бросается между блоками чтения, .part удаляется
+        static Action UpdateCancel;
 
         /// <summary>Потоковое скачивание во временный файл с подсчётом SHA-256
         /// по ходу. Установка — только после «Да» в диалоге и совпадения суммы.</summary>
@@ -4070,6 +4073,7 @@ namespace NexusBoard
                         int n;
                         while ((n = rs.Read(buf, 0, buf.Length)) > 0)
                         {
+                            if (closing || IsDisposed) throw new OperationCanceledException("cancelled");
                             outFs.Write(buf, 0, n);
                             sha256.TransformBlock(buf, 0, n, null, 0);
                             read += n;
@@ -4116,6 +4120,19 @@ namespace NexusBoard
                     }
                 }
                 catch (Exception ex) { error = ex.Message; }
+                finally
+                {
+                    UpdateCancel = null;
+                }
+                if (closing || IsDisposed)
+                {
+                    // окно закрылось: ни .part, ни готовый exe не должны
+                    // жить в %TEMP% — установка после перезапуска всё равно
+                    // начнётся с чистой проверки обновления
+                    try { if (File.Exists(part)) File.Delete(part); } catch { }
+                    try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
+                    return;
+                }
 
                 if (!string.IsNullOrEmpty(error))
                 {
@@ -4152,6 +4169,8 @@ namespace NexusBoard
             catch (Exception ex)
             {
                 MessageBox.Show(this, ex.Message, L.T("err"));
+                // установщик не запустился — exe уже не нужен
+                try { File.Delete(file); } catch { }
                 return;
             }
             Close();
