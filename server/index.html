@@ -1,24 +1,42 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" data-theme="dark" data-density="comfortable" data-motion="on">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nexus · Доска задач</title>
 <style>
+  /* v3 «Риска»: тёплая бумага↔графит, кобальт hue 220, без фиолетового/блюра.
+     Три атрибута на <html>: data-theme=dark|light · data-density=comfortable|compact · data-motion=on|off */
   :root{
-    --bg-top:#0A0812; --bg-bottom:#141021; --column:#100D19; --card:#171326;
-    --card-hover:#1D1830; --border:#272038; --text:#EDEAF6; --dim:#9C95B4; --faint:#6B6482;
-    --accent:#8B5CF6; --accent-soft:#A78BFA; --green:#34D399; --amber:#FBBF24;
-    --red:#F87171; --slate:#64748B;
+    /* нейтрали: тёплый графит → бумага */
+    --n-50:#F7F4ED; --n-100:#EEEAE0; --n-200:#DEDACD; --n-300:#C4BFB0; --n-400:#A29C8B;
+    --n-500:#7D786A; --n-600:#57534A; --n-700:#33312A; --n-800:#26241F; --n-900:#171613;
+    /* акцент «синька» — кобальт, НЕ фиолетовый */
+    --a-100:#E3E9FA; --a-200:#C3D1F7; --a-300:#A9C0FF; --a-400:#8AAEFF;
+    --a-500:#6E9BFF; --a-600:#5584F0; --a-700:#2447C9; --a-800:#1B3AA8; --a-900:#142E8C; --a-950:#1C2744;
+    --font-ui:"Golos Text","Segoe UI","Roboto","Helvetica Neue",Arial,sans-serif;
+    --font-mono:"JetBrains Mono","Cascadia Mono","Consolas","Roboto Mono",monospace;
+  }
+  [data-theme="dark"]{
+    --bg:#171613; --bg-top:#1b1916; --bg-bottom:#12100d; --column:#1c1a16;
+    --card:#26241F; --card-hover:#33312A; --border:#33312A; --text:#EEEAE0;
+    --dim:#A29C8B; --faint:#7D786A;
+    --accent:#6E9BFF; --accent-soft:#8AAEFF; --green:#5BC48A; --amber:#E5B53B;
+    --red:#F2736B; --slate:#7D786A;
+  }
+  [data-theme="light"]{
+    --bg:#F7F4ED; --bg-top:#FBF9F3; --bg-bottom:#F2EEE6; --column:#FFFFFF;
+    --card:#FFFEFA; --card-hover:#F7F4ED; --border:#DEDACD; --text:#171613;
+    --dim:#57534A; --faint:#7D786A;
+    --accent:#2447C9; --accent-soft:#2447C9; --green:#166A3C; --amber:#8A5A00;
+    --red:#B42318; --slate:#7D786A;
   }
   *{box-sizing:border-box}
   html,body{height:100%}
   body{
     margin:0; color:var(--text);
-    font:15px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;
-    background:radial-gradient(1200px 700px at 12% -10%, #1B1430 0%, transparent 60%),
-               radial-gradient(900px 600px at 100% 0%, #171029 0%, transparent 55%),
-               linear-gradient(180deg,var(--bg-top),var(--bg-bottom));
+    font:15px/1.45 var(--font-ui);
+    background:linear-gradient(180deg,var(--bg-top),var(--bg-bottom));
     background-attachment:fixed;
     -webkit-font-smoothing:antialiased;
   }
@@ -27,8 +45,8 @@
   .brand{display:flex;align-items:center;gap:12px}
   .mark{
     width:38px;height:38px;border-radius:11px;display:grid;place-items:center;
-    background:linear-gradient(145deg,#8B5CF6,#5B34C4 70%);
-    box-shadow:0 8px 24px -10px #8B5CF6, inset 0 1px 0 #ffffff33;
+    background:linear-gradient(145deg,var(--a-600),var(--a-900) 70%);
+    box-shadow:0 8px 24px -10px rgba(36,71,201,.45), inset 0 1px 0 #ffffff33;
     font-weight:700;font-size:16px;letter-spacing:-.5px;
   }
   h1{font-size:21px;margin:0;font-weight:600;letter-spacing:-.2px}
@@ -126,10 +144,10 @@
     <div class="feed" id="feed">—</div>
   </details>
   <footer>
-    <span><span data-i18n="updated">обновлено</span> <b id="upd" style="color:#c9c3dd">—</b></span>
+    <span><span data-i18n="updated">обновлено</span> <b id="upd" style="color:var(--text)">—</b></span>
     <span data-i18n="pollEvery">опрос каждые 2 с</span>
     <span><span data-i18n="port">порт</span> <code>8788</code></span>
-    <span><a href="/train" data-i18n="trainLink" style="color:#A78BFA;text-decoration:none">прогресс обучения →</a></span>
+    <span><a href="/train" data-i18n="trainLink" style="color:var(--accent-soft);text-decoration:none">прогресс обучения →</a></span>
   </footer>
 </div>
 <script>
@@ -201,7 +219,7 @@ function applyStatic() {
 const locale = () => (boardLang() === "ru" ? "ru-RU" : "en-GB");
 const COLS = [
   {key:"todo",    label:"colTodo",    color:"#64748B"},
-  {key:"doing",   label:"colDoing",   color:"#8B5CF6"},
+  {key:"doing",   label:"colDoing",   color:"#6E9BFF"},
   {key:"blocked", label:"colBlocked", color:"#F87171"},
   {key:"done",    label:"colDone",    color:"#34D399"}
 ];
@@ -211,7 +229,7 @@ const fmt = ts => { try { return new Date(ts).toLocaleString(locale(),{day:"2-di
 function card(t){
   const off = t.Status === "done" || t.Status === "dropped" ? " off" : "";
   const p = Math.max(0, Math.min(100, Number(t.Progress)||0));
-  const bar = t.Status === "blocked" ? "#F87171" : t.Status === "done" ? "#34D399" : "#A78BFA";
+  const bar = t.Status === "blocked" ? "#F2736B" : t.Status === "done" ? "#5BC48A" : "#6E9BFF";
   const src = t.Source ? `<span class="tag">${esc(t.Source)}</span>` : "";
   const note = t.Note ? `<div class="note">${esc(t.Note)}</div>` : "";
   const prog = (p > 0 && t.Status !== "done") ? `<div class="track"><i style="width:${p}%;background:${bar}"></i></div>` : "";
