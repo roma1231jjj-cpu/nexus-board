@@ -55,7 +55,7 @@ namespace NexusBoard
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         static extern bool PrintWindow(IntPtr hWnd, IntPtr hdc, uint flags);
 
-        public const string Version = "2.2.18";
+        public const string Version = "2.2.19";
         // 2.2.7 = 23, 2.2.8 = 24 (server/app/pc/latest.json объявляет код рядом с версией).
         public const int VersionCode = 33;
         public static bool OpenKeyOnStart = false;
@@ -563,16 +563,16 @@ namespace NexusBoard
                 IsDark = true,
                 Canvas = canvas, Surface = surface, Raised = raised, Overlay = overlay, Skeleton = skeleton,
                 BorderSubtle = borderSubtle, BorderDefault = borderDefault, BorderStrong = borderStrong,
-                TextPrimary = FromHex("#EDEEF0"), TextSecondary = FromHex("#A0A7B0"),
-                TextTertiary = FromHex("#6E7681"), TextDisabled = FromHex("#495059"),
-                TextOnAccent = FromHex("#17130A"),
-                AccentBase = FromHex("#E8A33D"), AccentHover = FromHex("#F2B14E"),
-                AccentPressed = FromHex("#CE8E2C"), AccentSubtle = FromHex("#2B2214"),
-                AccentFocus = FromHex("#F2B14E"),
-                Success = FromHex("#40A85B"),
-                Danger = FromHex("#E5534B"), DangerSubtle = FromHex("#2B1514"),
-                Info = FromHex("#548AF7"),
-                TintHover = FromHex("#16191D"), TintPressed = FromHex("#1B1E23")
+                TextPrimary = FromHex("#EEEAE0"), TextSecondary = FromHex("#C4BFB0"),
+                TextTertiary = FromHex("#A29C8B"), TextDisabled = FromHex("#7D786A"),
+                TextOnAccent = FromHex("#171613"),
+                AccentBase = FromHex("#6E9BFF"), AccentHover = FromHex("#8AAEFF"),
+                AccentPressed = FromHex("#5584F0"), AccentSubtle = FromHex("#1C2744"),
+                AccentFocus = FromHex("#8AAEFF"),
+                Success = FromHex("#5BC48A"),
+                Danger = FromHex("#F2736B"), DangerSubtle = FromHex("#351B19"),
+                Info = FromHex("#4FC3D9"),
+                TintHover = FromHex("#201E19"), TintPressed = FromHex("#26241F")
             };
         }
 
@@ -580,26 +580,26 @@ namespace NexusBoard
         {
             // тёмная v2: почти-чёрный #0B0C0E и 5 ступеней серого из спеки
             Dark("midnight",
-                FromHex("#0B0C0E"), FromHex("#121417"), FromHex("#191C20"), FromHex("#20242A"), FromHex("#1A1D21"),
-                FromHex("#1F2328"), FromHex("#2A2F36"), FromHex("#3A414B")),
+                FromHex("#171613"), FromHex("#26241F"), FromHex("#33312A"), FromHex("#33312A"), FromHex("#201E19"),
+                FromHex("#33312A"), FromHex("#57534A"), FromHex("#7D786A")),
             // светлая v2: тёплый светлый Things, канва #F6F4EF
             new Theme
             {
                 Name = "frost",
                 IsDark = false,
-                Canvas = FromHex("#F6F4EF"), Surface = FromHex("#FCFAF6"), Raised = FromHex("#FFFFFF"),
-                Overlay = FromHex("#FFFFFF"), Skeleton = FromHex("#ECE7DD"),
-                BorderSubtle = FromHex("#E8E3D8"), BorderDefault = FromHex("#D9D3C6"), BorderStrong = FromHex("#BFB8A8"),
-                TextPrimary = FromHex("#201E19"), TextSecondary = FromHex("#5C584E"),
-                TextTertiary = FromHex("#8A8578"), TextDisabled = FromHex("#B9B3A5"),
+                Canvas = FromHex("#F7F4ED"), Surface = FromHex("#FFFEFA"), Raised = FromHex("#FFFFFF"),
+                Overlay = FromHex("#FFFFFF"), Skeleton = FromHex("#EEEAE0"),
+                BorderSubtle = FromHex("#DEDACD"), BorderDefault = FromHex("#C4BFB0"), BorderStrong = FromHex("#7D786A"),
+                TextPrimary = FromHex("#171613"), TextSecondary = FromHex("#33312A"),
+                TextTertiary = FromHex("#57534A"), TextDisabled = FromHex("#A29C8B"),
                 TextOnAccent = FromHex("#FFFFFF"),
-                AccentBase = FromHex("#9A650D"), AccentHover = FromHex("#845509"),
-                AccentPressed = FromHex("#6F4607"), AccentSubtle = FromHex("#F3E8CF"),
-                AccentFocus = FromHex("#9A650D"),
-                Success = FromHex("#2E8A44"),
-                Danger = FromHex("#C43D36"), DangerSubtle = FromHex("#F7E4E2"),
-                Info = FromHex("#2E6FBE"),
-                TintHover = FromHex("#EFEDE7"), TintPressed = FromHex("#EAE7DF")
+                AccentBase = FromHex("#2447C9"), AccentHover = FromHex("#1B3AA8"),
+                AccentPressed = FromHex("#142E8C"), AccentSubtle = FromHex("#E3E9FA"),
+                AccentFocus = FromHex("#2447C9"),
+                Success = FromHex("#166A3C"),
+                Danger = FromHex("#B42318"), DangerSubtle = FromHex("#FCE8E5"),
+                Info = FromHex("#0B6B80"),
+                TintHover = FromHex("#EEEAE0"), TintPressed = FromHex("#DEDACD")
             },
             // вторая тёмная: та же серая шкала v2 на ступень светлее, тот же янтарь
             Dark("graphite",

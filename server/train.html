@@ -45,7 +45,7 @@
   .sub{color:var(--faint);font-size:12.5px;margin-top:2px}
   .spacer{flex:1}
   .pill{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:11px;
-    font-size:12.5px;color:var(--dim);border:1px solid var(--border);background:#0F0C1A}
+    font-size:12.5px;color:var(--dim);border:1px solid var(--border);background:#100F0D}
   .pill b{color:var(--text);font-weight:600}
   .dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 0 3px #34d39922}
   .dot.stop{background:var(--red);box-shadow:0 0 0 3px #f8717122}
@@ -80,13 +80,13 @@
     display:grid;place-items:center;font-style:normal;font-size:10px;color:var(--faint);margin-top:1px}
   .step.on i{border-color:var(--accent);color:var(--accent-soft);background:#6E9BFF20}
   .step.on{color:var(--text)}
-  .step b{color:#8f88a8;font-weight:500}
-  .feed{font-family:ui-monospace,Consolas,monospace;font-size:11.5px;color:#9c95b4;
+  .step b{color:#A29C8B;font-weight:500}
+  .feed{font-family:ui-monospace,Consolas,monospace;font-size:11.5px;color:#7D786A;
     white-space:pre-wrap;line-height:1.7;max-height:150px;overflow:auto}
   footer{margin-top:22px;color:var(--faint);font-size:12px;display:flex;gap:16px;flex-wrap:wrap}
   .err{border:1px solid #5b2734;background:#1d1119;color:#f0a3ad;padding:14px 16px;border-radius:12px;
     font-size:13px;margin-bottom:16px}
-  .btn{border:1px solid var(--border);background:#0F0C1A;color:var(--dim);border-radius:10px;
+  .btn{border:1px solid var(--border);background:#100F0D;color:var(--dim);border-radius:10px;
     padding:6px 11px;font:inherit;font-size:12.5px;cursor:pointer}
   a{color:var(--accent-soft)}
 </style>
@@ -110,7 +110,7 @@
     <section class="card">
       <div class="ring">
         <svg width="220" height="220" viewBox="0 0 220 220">
-          <circle cx="110" cy="110" r="94" fill="none" stroke="#241d36" stroke-width="12"/>
+          <circle cx="110" cy="110" r="94" fill="none" stroke="#33312A" stroke-width="12"/>
           <circle id="arc" cx="110" cy="110" r="94" fill="none" stroke="#8AAEFF" stroke-width="12"
                   stroke-linecap="round" stroke-dasharray="590.6" stroke-dashoffset="590.6"
                   style="transition:stroke-dashoffset .6s ease"/>
@@ -268,7 +268,7 @@ function drawChart(values){
   const span = (max - min) || 0.01;
   const x = i => pad + (i * (w - pad*2)) / (values.length - 1);
   const y = v => h - pad - ((v - min) / span) * (h - pad*2);
-  ctx.strokeStyle = "#241d36"; ctx.lineWidth = 1;
+  ctx.strokeStyle = "#33312A"; ctx.lineWidth = 1;
   for (let i=0;i<=3;i++){ const yy = pad + i*(h-pad*2)/3; ctx.beginPath(); ctx.moveTo(pad,yy); ctx.lineTo(w-pad,yy); ctx.stroke(); }
   const grad = ctx.createLinearGradient(0,0,0,h);
   grad.addColorStop(0,"#6E9BFF55"); grad.addColorStop(1,"#6E9BFF00");
@@ -281,7 +281,7 @@ function drawChart(values){
   ctx.strokeStyle = "#8AAEFF"; ctx.lineWidth = 2; ctx.stroke();
   ctx.fillStyle = "#6E9BFF";
   values.forEach((v,i)=>{ ctx.beginPath(); ctx.arc(x(i), y(v), 3, 0, Math.PI*2); ctx.fill(); });
-  ctx.fillStyle = "#9C95B4"; ctx.font = "11px Segoe UI, sans-serif";
+  ctx.fillStyle = "#7D786A"; ctx.font = "11px Segoe UI, sans-serif";
   ctx.fillText(max.toFixed(4), pad, pad - 2);
   ctx.fillText(min.toFixed(4), pad, h - 2);
 }
