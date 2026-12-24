@@ -809,9 +809,9 @@ public class MainActivity extends AppCompatActivity implements BoardAdapter.List
             load();
             return true;
         }
-        // Не код доски: пробуем как ключ доступа (8–64 hex). Он же нужен
-        // экрану «нет доступа», ключ Nexus с ПК выглядит так же.
-        if (single.matches("^([0-9a-f]{8,64})$") && Prefs.validKey(single)) {
+        // Не код доски: пробуем как ключ доступа (8–64 Unicode-символа, _ или -).
+        // Совпадает с серверным валидатором [\p{L}\p{N}_-]{8,64}.
+        if (single.length() >= 8 && single.length() <= 64 && Prefs.validKey(single)) {
             prefs.key(single);
             prefs.personal(false);
             resetBoardState();
