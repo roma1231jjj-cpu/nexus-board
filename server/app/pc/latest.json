@@ -1,7 +1,7 @@
 {
   "versionCode": 34,
-  "versionName": "2.2.19",
+  "versionName": "2.2.20",
   "file": "pc/NexusBoard.exe",
-  "sha256": "14672e64178026a48a151a391a31af9d27301b2eca4b2d806c360749ffc8a9ff",
-  "notes": "2.2.19: дизайн v3 «Риска» в окне — тёплый графит вместо чёрного, акцент кобальт (синий) вместо янтарного, приглушённые вторичные тексты, чистая светлая тема «бумага». Цвета обновились и в трёх темах: midnight, frost, graphite."
+  "sha256": "79d323fc73f70db73cd0cf0b603ca6a8bf4d8ef5a32d822529d502db43c87991",
+  "notes": "2.2.20: Android key validation fixed — accepts Unicode letters, digits, underscore and hyphen (matches server regex). PC version synced."
 }
